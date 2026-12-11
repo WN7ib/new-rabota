@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<script>try{var t=localStorage.getItem("nr-theme");if(!t&&/SamsungBrowser/i.test(navigator.userAgent))t="dark";if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<script src="newnet-theme.js"></script>
 <title>Карта вакансий и смен · New.работа</title>
 <meta name="description" content="Карта вакансий, смен и мероприятий для молодёжи от 14 лет: что есть рядом с тобой, по городам России.">
 <meta name="theme-color" content="#2F86F5">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="newnet-theme.css">
 <style>
 #map{height:min(62vh,560px);border-radius:var(--r);border:1px solid var(--line);margin-top:14px;z-index:0}
 .pin{background:var(--accent);color:var(--accent-ink);border-radius:999px;font:600 13px var(--f-body);display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 8px rgb(0 0 0 / .3)}
@@ -27,7 +28,7 @@
 <link rel="canonical" href="https://newrabota.site/map.html">
 </head>
 <body>
-<header class="mininav"><div class="wrap"><a class="home" href="./"><img src="logo.png?v=2" alt="">New.работа</a><a href="karta.html">Карта Саратова (приложение) →</a></div></header>
+<header class="mininav"><div class="wrap"><a class="home" href="./"><img src="logo.png?v=2" alt="">New.работа</a><a href="karta.html">Карта Саратова (приложение) →</a><button type="button" class="theme-toggle" data-nr-theme>Тема</button></div></header>
 <main class="wrap page wide">
   <h1>Карта вакансий и смен</h1>
   <p class="lead" id="sum">Загружаю вакансии…</p>
@@ -36,12 +37,15 @@
     <button class="chip" type="button" data-show="vac" aria-pressed="false">вакансии</button>
     <button class="chip" type="button" data-show="ev" aria-pressed="false">смены и мероприятия</button>
     <button class="chip" type="button" id="nearBtn">📍 Рядом со мной</button>
+    <button class="chip" type="button" id="saveOffline" disabled>Сохранить офлайн</button>
+    <button class="chip" type="button" id="showOffline" hidden aria-pressed="false">Офлайн-карта</button>
   </div>
+  <p id="map-offline-status" role="status"></p>
   <div class="near" id="near" hidden></div>
   <div id="map" role="region" aria-label="Карта вакансий и смен"></div>
   <div class="cities" id="cities"></div>
 </main>
-<footer class="foot"><div class="wrap"><span>© 2026 New.работа<span id="support"></span></span><span>Карта © участники OpenStreetMap · <a href="privacy.html" style="color:var(--muted)">Персональные данные</a></span></div></footer>
+<footer class="foot"><div class="wrap"><span>© 2026 New.работа<span id="support"></span></span><span>Карта © участники OpenStreetMap · офлайн-подложка Natural Earth · <a href="privacy.html" style="color:var(--muted)">Персональные данные</a></span></div></footer>
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/supabase.js?v=1"></script>
 <script src="config.js?v=2"></script>
@@ -56,8 +60,22 @@
   const norm=s=>String(s||"").toLowerCase().replace(/^г\.?\s*/,"").replace(/ё/g,"ё").trim();
   const hasMap=typeof L!=="undefined";
   const map=hasMap?L.map("map",{scrollWheelZoom:false}).setView([52.5,47],5):null;
-  if(hasMap)L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenStreetMap"}).addTo(map);
-  else document.getElementById("map").hidden=true;
+  const tiles=hasMap?L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:"© OpenStreetMap"}):null;
+  if(!hasMap)document.getElementById("map").hidden=true;
+  let land;
+  async function showBasemap(offline) {
+    if(!map)return;
+    if(!offline){land?.remove();tiles.addTo(map);return}
+    tiles.remove();
+    if(!land){
+      const response=await fetch("map-land.json");
+      if(!response.ok)throw Error("basemap");
+      land=L.geoJSON(await response.json(),{interactive:false,style:{
+        color:"#6792bd",weight:1,fillColor:"#6e9cce",fillOpacity:.36
+      }});
+    }
+    land.addTo(map).bringToBack();
+  }
   const word=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?b:c;
   const coord=k=>C[k]||C[k.split(/[ ,(]/)[0]];
   // расстояние по прямой, км
@@ -82,7 +100,9 @@
   }
   function pin(g,what){
     const n=g[what].length,sz=Math.min(54,26+n*3),c=what==="ev"&&g.vac.length&&show==="all"?[g.c[0]-0.04,g.c[1]+0.06]:g.c;
-    return L.marker(c,{icon:L.divIcon({className:"",html:'<div class="pin'+(what==="ev"?" ev":"")+'" style="width:'+sz+'px;height:'+sz+'px">'+n+'</div>',iconSize:[sz,sz]}),title:g.name}).bindPopup(box(g,what));
+    const marker=L.marker(c,{icon:L.divIcon({className:"",html:'<div class="pin'+(what==="ev"?" ev":"")+'" style="width:'+sz+'px;height:'+sz+'px">'+n+'</div>',iconSize:[sz,sz]}),title:g.name}).bindPopup(box(g,what));
+    marker.on("add",()=>marker.getElement()?.setAttribute("aria-label",g.name));
+    return marker;
   }
   function draw(){
     if(!hasMap)return;
@@ -159,24 +179,72 @@
     },()=>{nb.disabled=false;nb.textContent="📍 Рядом со мной";NR.toast("Не получилось узнать, где ты. Разреши доступ к месту или выбери город ниже.")},{enableHighAccuracy:false,timeout:12000,maximumAge:600000});
   }
   nb.onclick=locate;
+  const OFFLINE_KEY="nr-job-map-v1";
+  const saveButton=document.getElementById("saveOffline"), offlineButton=document.getElementById("showOffline");
+  const offlineStatus=document.getElementById("map-offline-status");
+  let fresh, saved, offline=false;
+  try { saved=JSON.parse(localStorage.getItem(OFFLINE_KEY)||"null"); } catch {}
+  function reportSaved() {
+    const date=new Date(saved.time).toLocaleString("ru-RU");
+    offlineStatus.textContent="Сохранено "+date+". Подложка показывает города, без улиц. Для открытия вакансии нужна сеть.";
+  }
+  saveButton.onclick=async()=>{
+    saveButton.disabled=true;
+    offlineStatus.textContent="Сохраняю карту…";
+    try {
+      await navigator.serviceWorker.register("./map-offline-sw.js");
+      const cacheReady=navigator.serviceWorker.ready;
+      let timer;
+      try {
+        await Promise.race([cacheReady,new Promise((_,reject)=>{timer=setTimeout(reject,12000)})]);
+      } finally { clearTimeout(timer); }
+      localStorage.setItem(OFFLINE_KEY,JSON.stringify(fresh));
+      saved=fresh;
+      offlineButton.hidden=false;
+      reportSaved();
+    } catch { offlineStatus.textContent="Карту не удалось сохранить. Проверь сеть и доступ к хранилищу браузера."; }
+    finally { saveButton.disabled=false; }
+  };
+  offlineButton.onclick=()=>location.href=offline?"map.html":"map.html?offline=1";
+
   (async()=>{
     const sum=document.getElementById("sum");
-    if(!sb){sum.textContent="Сайт не подключён к базе.";return}
-    const today=NR.today();
-    let {data,error}=await sb.from("vacancies").select("id,title,city,remote,pay,age_min,expires_at").eq("status","approved").order("created_at",{ascending:false}).limit(1000);
-    if(error)({data}=await sb.from("vacancies").select("id,title,city,remote,pay,age_min").eq("status","approved").limit(1000));
-    const rows=(data||[]).filter(v=>!v.expires_at||v.expires_at>=today);
-    // смены и мероприятия: только опубликованные в общем списке и ещё не прошедшие (как на странице events.html)
-    const evQ=cols=>sb.from("events").select(cols).gte("starts_at",new Date().toISOString()).order("starts_at").limit(300);
-    let er=await evQ("id,title,starts_at,place,city,kind,listed,lat,lng");
-    if(er.error)er=await evQ("id,title,starts_at,place,city,kind,listed");   // база ещё без шага 17 — без точек
-    const evs=(er.data||[]).filter(e=>e.listed!==false&&(e.city||e.lat!=null));
+    const date=NR.today(), now=new Date().toISOString();
+    offlineButton.hidden=!saved;
+    const preferSaved=!!saved&&(!navigator.onLine||new URLSearchParams(location.search).get("offline")==="1");
+    if(!preferSaved&&sb){
+      try {
+        const query=cols=>sb.from("vacancies").select(cols).eq("status","approved").order("created_at",{ascending:false}).limit(1000);
+        let vacancies=await query("id,title,city,remote,pay,age_min,expires_at");
+        if(vacancies.error&&vacancies.error.code==="42703")vacancies=await query("id,title,city,remote,pay,age_min");
+        const evQ=cols=>sb.from("events").select(cols).gte("starts_at",now).order("starts_at").limit(300);
+        let events=await evQ("id,title,starts_at,place,city,kind,listed,lat,lng");
+        if(events.error&&events.error.code==="42703")events=await evQ("id,title,starts_at,place,city,kind,listed");
+        if(!vacancies.error&&!events.error)fresh={time:Date.now(),rows:vacancies.data||[],events:events.data||[]};
+      } catch {}
+    }
+    const data=fresh||saved;
+    if(!data){sum.textContent="Карта пока недоступна. Подключись к интернету и обнови страницу.";return}
+    saveButton.disabled=!fresh||!("serviceWorker" in navigator);
+    offline=!fresh;
+    offlineButton.setAttribute("aria-pressed",offline);
+    offlineButton.textContent=offline?"Вернуться онлайн":"Офлайн-карта";
+    if(saved)reportSaved();
+    try{await showBasemap(offline)}
+    catch{offlineStatus.textContent="Офлайн-подложка недоступна. Сохранённые точки и города показаны ниже."}
+    const rows=data.rows.filter(v=>!v.expires_at||v.expires_at>=date);
+    const evs=data.events.filter(e=>e.listed!==false&&Date.parse(e.starts_at)>=Date.parse(now)&&(e.city||e.lat!=null));
     for(const v of rows){if(!v.city){if(v.remote)remote++;continue}const g=group(v.city);g.vac.push(v);if(!g.c)unknown++}
     for(const e of evs){if(e.lat!=null&&e.lng!=null){exact.push(e);if(!e.city)continue}const g=group(e.city);g.ev.push(e)}
+    if(offline){
+      const coords=geoCache()||{};
+      for(const g of Object.values(by))if(!g.c&&coords[g.key]?.c)g.c=coords[g.key].c;
+    }
     draw();fit();
-    geocode();
+    if(!offline)geocode();
     const ne=evs.length;
     sum.textContent=rows.length||ne?("Сейчас "+rows.length+" "+word(rows.length,"вакансия","вакансии","вакансий")+(remote?" (из них "+remote+" удалённо)":"")+(ne?" и "+ne+" "+word(ne,"смена или мероприятие","смены и мероприятия","смен и мероприятий"):"")+". Синие кружки — вакансии, зелёные — смены и мероприятия. Нажми на кружок, чтобы увидеть, что там есть."):"Пока вакансий нет — загляни позже.";
+    if(offline)sum.textContent="Офлайн-копия. "+sum.textContent;
     const cs=document.getElementById("cities");
     Object.values(by).sort((a,b)=>(b.vac.length+b.ev.length)-(a.vac.length+a.ev.length)).forEach(g=>{const a=el("a","chip",g.name+" · "+[g.vac.length?g.vac.length+"":"",g.ev.length?"🟢 "+g.ev.length:""].filter(Boolean).join(" + "));a.href=g.vac.length?"./?city="+encodeURIComponent(g.name):"events.html";a.style.textDecoration="none";cs.append(a)});
     if(remote){const a=el("a","chip","Удалённо · "+remote);a.href="./?remote=1";a.style.textDecoration="none";cs.append(a)}
