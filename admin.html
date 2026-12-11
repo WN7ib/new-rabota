@@ -66,7 +66,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .search{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-top:-14px;padding:14px;display:grid;grid-template-columns:2fr 1.3fr auto;gap:10px;position:relative}
 .field{display:flex;flex-direction:column;gap:4px;min-width:0}
 .field label,.lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600}
-input[type=text],input[type=search],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-width:0}
+input[type=text],input[type=search],.price-grid input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-width:0}
 textarea{resize:vertical;min-height:96px}
 .check{display:flex;align-items:center;gap:8px;align-self:end;padding:10px 4px;white-space:nowrap}
 @media (max-width:720px){.search{grid-template-columns:1fr}.check{align-self:start;padding:0}}
@@ -158,6 +158,9 @@ td.n{font-family:var(--f-mono);white-space:nowrap}
 .chart .d{font-size:10px;color:var(--muted);white-space:nowrap}
 .tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .tools input{flex:1 1 200px}
+.price-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
+.price-grid label{min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.price-grid input{box-sizing:border-box}
 .row-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
 .btn-sm{padding:8px 14px;font-size:14px}
 .ok{background:var(--good);color:#fff}
@@ -185,7 +188,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
 <body>
 <div class="wrap adm">
   <div class="bar"><h1><img src="logo.png?v=2" alt="">Админка New.работа</h1><a href="novye-admin.html" style="margin-left:auto;color:#0AD1C9;font-weight:600;white-space:nowrap">«Новые» →</a>
-    <div class="tools"><a class="btn btn-ghost btn-sm" href="./" target="_blank" rel="noopener">Открыть сайт ↗</a><button class="btn btn-ghost btn-sm" id="chpass" type="button" hidden>🔑 Сменить пароль</button><button class="btn btn-ghost btn-sm" id="logout" type="button" hidden>Выйти</button></div></div>
+    <div class="tools"><a class="btn btn-ghost btn-sm" href="https://newrabota.site/" target="_blank" rel="noopener">Открыть сайт ↗</a><input id="siteAddress" type="text" aria-label="Адрес сайта" value="https://newrabota.site/" readonly style="width:min(100%,17ch)"><button class="btn btn-ghost btn-sm" id="copySiteAddress" type="button">Скопировать ссылку</button><button class="btn btn-ghost btn-sm" id="chpass" type="button" hidden>🔑 Сменить пароль</button><button class="btn btn-ghost btn-sm" id="logout" type="button" hidden>Выйти</button></div></div>
   <p class="help" id="whoami" hidden></p>
 
   <form class="login" id="login">
@@ -259,7 +262,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     <!-- ВОПРОСЫ К NEWI -->
     <section id="v-chat" hidden style="flex-direction:column;gap:12px;margin-top:14px">
       <p class="help">Вопросы с сайта в режиме «С Newi». Отвечает Newi с телефона через мессенджер, а если она не знает ответа, вопрос остаётся здесь — можешь ответить сам.</p>
-      <div class="tools"><div class="group" id="ctabs"><button class="chip" type="button" data-c="open" aria-pressed="true">без ответа</button><button class="chip" type="button" data-c="all" aria-pressed="false">все</button><button class="chip" type="button" data-c="threads" aria-pressed="false">💬 переписки</button></div><span class="status" id="cstatus"></span></div>
+      <div class="tools"><div class="group" id="ctabs"><button class="chip" type="button" data-c="open" aria-pressed="true">без ответа</button><button class="chip" type="button" data-c="all" aria-pressed="false">все</button><button class="chip" type="button" data-c="threads" aria-pressed="false">💬 История поддержки</button></div><span class="status" id="cstatus"></span></div>
       <div class="list" id="clist"></div>
     </section>
 
@@ -317,7 +320,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
         <label class="sw"><input type="checkbox" id="st-chat"><span>Newi отвечает на свободные вопросы на сайте<small>Отвечает Newi с твоего телефона через мессенджер. Если выключить, на сайте останутся только готовые ответы-кнопки.</small></span></label>
         <div class="field"><label for="st-bot">Ник рабочего бота для подписки (без @)</label><input id="st-bot" type="text" maxlength="40" placeholder="NewRabotaBot"></div>
         <div class="field"><label for="st-metrika">Номер счётчика Яндекс.Метрики</label><input id="st-metrika" type="text" inputmode="numeric" maxlength="12" placeholder="например 98765432"></div>
-        <div class="field"><label>Цены продвижения, ₽</label><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px">
+        <div class="field"><label>Цены продвижения, ₽</label><div class="price-grid">
           <label style="font-size:13px">В топ 7 дней<input id="pr-top7" type="number" min="0" placeholder="500"></label>
           <label style="font-size:13px">Срочно + канал<input id="pr-urgent" type="number" min="0" placeholder="750"></label>
           <label style="font-size:13px">Проверка ✓ (год)<input id="pr-verify" type="number" min="0" placeholder="1500"></label>
@@ -375,6 +378,18 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
   const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey);
   const st={view:"overview",tab:"pending",q:"",items:[],all:[],editId:null,settings:{}};
   function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
+  $("#copySiteAddress").onclick=async()=>{
+    const field=$("#siteAddress");
+    try {
+      if(!navigator.clipboard?.writeText)throw new Error("Clipboard API unavailable");
+      await navigator.clipboard.writeText(field.value);
+      toast("Ссылка скопирована");
+    } catch(_) {
+      field.focus();field.select();field.setSelectionRange(0,field.value.length);
+      try { if(document.execCommand("copy")){toast("Ссылка скопирована");return} } catch(_) {}
+      toast("Ссылка выделена — нажми «Скопировать»");
+    }
+  };
   function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
   const norm=s=>(s||"").toString().toLowerCase().replace(/ё/g,"е");
 
@@ -703,14 +718,18 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     (site.data||[]).forEach(r=>add("s:"+r.session,"сайт",r.who_name,r.who_tg,r));
     (bot.data||[]).forEach(r=>add("b:"+r.chat_id,"Telegram",r.name,r.username,r));
     const all=[...th.values()].sort((a,b)=>b.last-a.last);
-    $("#cstatus").textContent=all.length?all.length+" собесед."+(site.error?" · сайт не загрузился":"")+(bot.error?" · бот не загрузился":""):"";
-    if(!all.length){list.append(el("div","empty","Переписок пока нет."));return}
+    const failed=[site.error?"Сайт":null,bot.error?"Telegram":null].filter(Boolean);
+    $("#cstatus").textContent=[all.length?all.length+" собесед.":"",failed.length?"Не загрузилось: "+failed.join(", "):""].filter(Boolean).join(" · ");
+    if(!all.length){list.append(el("div","empty",failed.length?"Не удалось загрузить часть истории. Попробуй открыть вкладку ещё раз.":"Переписок пока нет."));return}
     for(const t of all){
       t.rows.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
       const c=el("article","card open thread");const left=el("div");left.style.minWidth="0";
       const h=el("h3",null,"👤 "+(t.who||(t.src==="сайт"?"посетитель #"+t.key.slice(2,8):"без имени")));
-      if(t.tg){h.append(" ");const a=el("a",null,"@"+t.tg);a.href="https://t.me/"+t.tg;a.target="_blank";a.rel="noopener";h.append(a)}
-      h.append(el("span","src-tag",t.src));left.append(h,el("div","where",t.rows.length+" сообщ."+(t.open?" · без ответа: "+t.open:"")));
+      const telegramName=/^[A-Za-z0-9_]{4,32}$/.test(t.tg)?t.tg:"";
+      if(telegramName){h.append(" ");const a=el("a",null,"@"+telegramName);a.href="https://t.me/"+telegramName;a.target="_blank";a.rel="noopener";h.append(a)}
+      h.append(el("span","src-tag",t.src));
+      const source=t.src==="сайт"?(t.who||telegramName?"Данные указаны посетителем":"Посетитель сайта без профиля"):"Профиль Telegram";
+      left.append(h,el("div","where",source+" · "+t.rows.length+" сообщ."+(t.open?" · без ответа: "+t.open:"")));
       c.append(left,el("div","date",tfmt(t.last)));
       const box=el("div","msgs");const LIM=8;let showAll=false;
       const draw=()=>{box.textContent="";const rows=showAll?t.rows:t.rows.slice(-LIM);
@@ -729,7 +748,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
         b.onclick=async()=>{const v=inp.value.trim();if(!v)return;const {error}=await sb.from("site_chat").update({a:v,answered_at:new Date().toISOString()}).eq("id",pend.id);toast(error?"Не сохранилось":"Ответ отправлен — посетитель увидит его на сайте");loadThreads();countBadges()};
         act.append(inp,b);
       } else if(t.src==="Telegram"){
-        if(t.tg){const a=el("a","btn btn-sm btn-ghost","Написать @"+t.tg+" в Telegram");a.href="https://t.me/"+t.tg;a.target="_blank";a.rel="noopener";act.append(a)}
+        if(telegramName){const a=el("a","btn btn-sm btn-ghost","Написать @"+telegramName+" в Telegram");a.href="https://t.me/"+telegramName;a.target="_blank";a.rel="noopener";act.append(a)}
         if(pend)act.append(el("span","date","Чтобы ответ ушёл от бота — ответь реплаем на его сообщение с этим вопросом в Telegram."));
       }
       if(act.childNodes.length)c.append(act);
