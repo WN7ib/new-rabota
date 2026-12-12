@@ -336,6 +336,16 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
         <div><button class="btn btn-primary" type="submit" id="setSave">Сохранить</button></div>
         <p class="help">Изменения видны на сайте сразу после обновления страницы.</p>
       </form>
+      <div class="panel" id="appAutoUpdates" style="margin-top:14px">
+        <h2>Автообновление приложений New.Net</h2>
+        <p class="help">Для каждого приложения можно разрешить автоустановку уже опубликованных версий. На телефоне её нужно включить отдельно в Мессенджере. Публикация — по команде «выгружай».</p>
+        <label class="sw"><input type="checkbox" role="switch" data-auto-update="latest" disabled><span>Неви</span></label>
+        <label class="sw"><input type="checkbox" role="switch" data-auto-update="messenger" disabled><span>Мессенджер</span></label>
+        <label class="sw"><input type="checkbox" role="switch" data-auto-update="bank" disabled><span>New.банк</span></label>
+        <label class="sw"><input type="checkbox" role="switch" data-auto-update="rabota" disabled><span>New.работа</span></label>
+        <p class="help" role="status"></p>
+        <button class="btn btn-ghost" type="button">Перечитать настройки</button>
+      </div>
       <div class="panel" style="margin-top:14px">
         <h2>Модераторы</h2>
         <p class="help">Новые аккаунты создаются в Supabase → Authentication → Users → Add user. Чтобы сделать человека модератором, выполни в SQL Editor:<br><code class="k">insert into admins (user_id) select id from auth.users where email = 'почта';</code></p>
@@ -371,11 +381,13 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
 <script src="config.js?v=2"></script>
 <script src="geo.js"></script>
 <script src="scam.js?v=1"></script>
+<script src="admin-auto-updates.js?v=1"></script>
 <script>
 (function(){
   const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
   const cfg=window.NR_CONFIG||{};
   const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey);
+  const loadAppAutoUpdates=bindAppAutoUpdates(sb,$("#appAutoUpdates"));
   const st={view:"overview",tab:"pending",q:"",items:[],all:[],editId:null,settings:{}};
   function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>e.hidden=true,2600)}
   $("#copySiteAddress").onclick=async()=>{
@@ -456,7 +468,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     if(v==="dm")loadDm();
     if(v==="overview"){loadOverview();dmBadge()}
     if(v==="vac")loadList();
-    if(v==="settings")fillSettings();
+    if(v==="settings"){fillSettings();loadAppAutoUpdates()}
     if(v==="reviews")loadReviews();
     if(v==="events")loadEvents();
     if(v==="orders")loadOrders();
