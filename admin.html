@@ -224,6 +224,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       <button class="chip" type="button" data-v="events" aria-pressed="false">Мероприятия</button>
       <button class="chip" type="button" data-v="orders" aria-pressed="false">Заказы<span class="badge" id="ordBadge" hidden></span></button>
       <button class="chip" type="button" data-v="settings" aria-pressed="false">Настройки сайта</button>
+      <button class="chip" type="button" data-v="updates" aria-pressed="false">Автообновления</button>
     </nav>
 
     <!-- ОБЗОР -->
@@ -309,6 +310,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
 
     <!-- НАСТРОЙКИ -->
     <section id="v-settings" hidden style="margin-top:14px">
+      <button class="btn btn-ghost" type="button" data-v2="updates" style="margin-bottom:10px">Управлять автообновлениями</button>
       <form class="panel set" id="setForm">
         <h2>Настройки сайта</h2>
         <label class="sw"><input type="checkbox" id="st-open"><span>Принимать новые вакансии<small>Если выключить, кнопка «Разместить вакансию» пропадёт, а база перестанет принимать заявки.</small></span></label>
@@ -336,7 +338,13 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
         <div><button class="btn btn-primary" type="submit" id="setSave">Сохранить</button></div>
         <p class="help">Изменения видны на сайте сразу после обновления страницы.</p>
       </form>
-      <div class="panel" id="appAutoUpdates" style="margin-top:14px">
+      <div class="panel" style="margin-top:14px">
+        <h2>Модераторы</h2>
+        <p class="help">Новые аккаунты создаются в Supabase → Authentication → Users → Add user. Чтобы сделать человека модератором, выполни в SQL Editor:<br><code class="k">insert into admins (user_id) select id from auth.users where email = 'почта';</code></p>
+      </div>
+    </section>
+    <section id="v-updates" hidden style="margin-top:14px">
+      <div class="panel" id="appAutoUpdates">
         <h2>Автообновление приложений New.Net</h2>
         <p class="help">Для каждого приложения можно разрешить автоустановку уже опубликованных версий. На телефоне её нужно включить отдельно в Мессенджере. Публикация — по команде «выгружай».</p>
         <label class="sw"><input type="checkbox" role="switch" data-auto-update="latest" disabled><span>Неви</span></label>
@@ -345,10 +353,6 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
         <label class="sw"><input type="checkbox" role="switch" data-auto-update="rabota" disabled><span>New.работа</span></label>
         <p class="help" role="status"></p>
         <button class="btn btn-ghost" type="button">Перечитать настройки</button>
-      </div>
-      <div class="panel" style="margin-top:14px">
-        <h2>Модераторы</h2>
-        <p class="help">Новые аккаунты создаются в Supabase → Authentication → Users → Add user. Чтобы сделать человека модератором, выполни в SQL Editor:<br><code class="k">insert into admins (user_id) select id from auth.users where email = 'почта';</code></p>
       </div>
     </section>
   </div>
@@ -443,7 +447,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     if(pw.length<8){er.textContent="Минимум 8 символов.";er.hidden=false;return}
     const {error}=await sb.auth.updateUser({password:pw});
     if(error){er.textContent="Не сохранилось: "+(/session|jwt|expired/i.test(error.message)?"ссылка устарела, запроси письмо ещё раз.":error.message);er.hidden=false;return}
-    history.replaceState(null,"",location.pathname);$("#newpass").hidden=true;$("#np1").value="";toast("Пароль сохранён — впиши его в Мессенджер");start();
+    history.replaceState(null,"",location.pathname+location.search);$("#newpass").hidden=true;$("#np1").value="";toast("Пароль сохранён — впиши его в Мессенджер");start();
   });
 
   async function start(){
@@ -455,20 +459,21 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     if(!adm){$("#notAdmin").hidden=false;return}
     $("#app").hidden=false;
     await loadSettings();
-    go("overview");
+    go(new URLSearchParams(location.search).get("tab")==="updates" ? "updates" : "overview");
   }
 
   // навигация
   function go(v){
     st.view=v;
     $$("#nav .chip").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v));
-    ["overview","vac","reports","chat","dm","reviews","events","orders","settings"].forEach(x=>{const e=$("#v-"+x);e.hidden=v!==x;if(x!=="overview"&&x!=="settings"&&v===x)e.style.display="flex"});
+    ["overview","vac","reports","chat","dm","reviews","events","orders","settings","updates"].forEach(x=>{const e=$("#v-"+x);e.hidden=v!==x;if(x!=="overview"&&x!=="settings"&&x!=="updates"&&v===x)e.style.display="flex"});
     if(v==="reports")loadReports();
     if(v==="chat")loadChat();
     if(v==="dm")loadDm();
     if(v==="overview"){loadOverview();dmBadge()}
     if(v==="vac")loadList();
-    if(v==="settings"){fillSettings();loadAppAutoUpdates()}
+    if(v==="settings")fillSettings();
+    if(v==="updates")loadAppAutoUpdates();
     if(v==="reviews")loadReviews();
     if(v==="events")loadEvents();
     if(v==="orders")loadOrders();
