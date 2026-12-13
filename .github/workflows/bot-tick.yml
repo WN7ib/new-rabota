@@ -15,7 +15,11 @@ jobs:
         env:
           TGT: ${{ secrets.TG_BOT_TOKEN }}
         run: |
-          if [ -z "$TGT" ]; then echo "Бот не настроен (нет TG_BOT_TOKEN)"; exit 0; fi
+          if [ -z "$TGT" ]; then echo "::error::Не настроен TG_BOT_TOKEN"; exit 1; fi
           SECRET=$(printf %s "$TGT" | sha256sum | cut -c1-32)
-          curl -s -m 60 -X POST "https://htachxunemajeawnbccy.supabase.co/functions/v1/tg-bot" \
-            -H "Content-Type: application/json" -H "x-telegram-bot-api-secret-token: $SECRET" -d '{"tick":true}'; echo
+          result=$(curl --fail-with-body -sS -m 60 -X POST "https://htachxunemajeawnbccy.supabase.co/functions/v1/tg-bot" \
+            -H "Content-Type: application/json" -H "x-telegram-bot-api-secret-token: $SECRET" -d '{"tick":true}')
+          case "$result" in
+            'ok posted='*) echo "$result" ;;
+            *) echo "::error::Сервер не завершил обход бота"; exit 1 ;;
+          esac

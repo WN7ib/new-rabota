@@ -146,7 +146,7 @@ const MENU = { resize_keyboard: true, keyboard: [
   [{ text: "🔎 Найти работу" }, { text: "📢 Разместить вакансию" }],
   [{ text: "⚖️ Права 14–17" }, { text: "🛡 Как не попасть на обман" }],
   [{ text: "🎯 Подбор под меня" }, { text: "⏰ Мои смены" }],
-  [{ text: "✉️ Написать команде" }],
+  [{ text: "🤝 Пригласить друга" }, { text: "✉️ Написать команде" }],
 ] };
 // Mini App New.работа (сайт tg.html): кнопка «Вакансии» слева от поля ввода у всех + /app
 const APP = SITE + "tg.html";
@@ -978,25 +978,7 @@ async function tick() {
         { inline_keyboard: [[{ text: "✅ Оплачено", callback_data: `opd:${o.id}` }, { text: "✖ Отменить", callback_data: `ocx:${o.id}` }]] });
     }
   }
-  // напоминание записавшимся через бота: мероприятие завтра
-  const tmr0 = new Date(Date.now() + 20 * 3600_000).toISOString(), tmr1 = new Date(Date.now() + 28 * 3600_000).toISOString();
-  const evs: any[] = (await db("GET", `events?select=id,title,starts_at,place&published=eq.true&starts_at=gte.${enc(tmr0)}&starts_at=lt.${enc(tmr1)}`)) ?? [];
-  for (const e of evs) {
-    if (await seen("evr:" + e.id)) continue;
-    await markSeen("evr:" + e.id);
-    const ss: any[] = (await db("GET", `event_signups?select=chat_id&event_id=eq.${e.id}&chat_id=not.is.null&status=eq.main`)) ?? [];
-    const when = new Date(e.starts_at).toLocaleString("ru-RU", { timeZone: "Europe/Saratov", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
-    for (const s of ss) await send(s.chat_id, `⏰ Напоминаю: завтра «${e.title}», ${when}${e.place ? ", " + e.place : ""}. Ждём!`);
-  }
-  // за 2 часа до начала — ещё раз основным участникам
-  const h0 = new Date(Date.now() + 100 * 60_000).toISOString(), h1 = new Date(Date.now() + 130 * 60_000).toISOString();
-  const soon: any[] = (await db("GET", `events?select=id,title,starts_at,place&published=eq.true&starts_at=gte.${enc(h0)}&starts_at=lt.${enc(h1)}`)) ?? [];
-  for (const e of soon) {
-    if (await seen("ev2:" + e.id)) continue;
-    await markSeen("ev2:" + e.id);
-    const ss: any[] = (await db("GET", `event_signups?select=chat_id&event_id=eq.${e.id}&chat_id=not.is.null&status=eq.main`)) ?? [];
-    for (const s of ss) await send(s.chat_id, `⏰ Через 2 часа: «${e.title}», ${evWhen(e)}${e.place ? ", " + e.place : ""}. Выходи заранее 🙌`);
-  }
+  await eventReminders();
   // место из резерва предложили, а человек 30 мин молчит — предлагаю следующему
   const t30 = new Date(Date.now() - 30 * 60_000).toISOString(), t1d = new Date(Date.now() - 86400_000).toISOString();
   const late: any[] = (await db("GET", `event_signups?select=id,event_id,chat_id&status=eq.reserve&offered_at=lt.${enc(t30)}&offered_at=gt.${enc(t1d)}&limit=20`)) ?? [];
@@ -1016,6 +998,39 @@ async function tick() {
   const wk = await weeklyDigest();
   const shr = await shiftReminders().catch((e) => { console.error(e); return 0; });
   return `ok posted=${posted}${apps ? " apps=" + apps : ""}${chat ? " chat=" + chat : ""}${urg ? " urgent=" + urg : ""}${att ? " att=" + att : ""}${wk ? " weekly=" + wk : ""}${shr ? " shifts=" + shr : ""}`;
+}
+
+const ONLINE_EVENT = /онлайн|online|zoom|зум|teams|meet\.google|google meet|телемост|вебинар|webinar|созвон|видеовстреч/i;
+
+async function eventReminders() {
+  const now = Date.now();
+  const minute = 60_000;
+  const upcoming = async (from: number, to: number): Promise<any[]> =>
+    (await db("GET", `events?select=id,title,starts_at,place,description&published=eq.true&starts_at=gte.${enc(new Date(from).toISOString())}&starts_at=lt.${enc(new Date(to).toISOString())}`)) ?? [];
+  const isOnline = (e: any) => ONLINE_EVENT.test(`${e.title} ${e.place ?? ""} ${e.description ?? ""}`);
+  const sendForEvent = async (e: any, key: string, text: string) => {
+    const start = Date.parse(e.starts_at);
+    if (!(start > Date.now()) || await seen(key)) return;
+    const recipients: any[] = (await db("GET", `event_signups?select=chat_id&event_id=eq.${e.id}&chat_id=not.is.null&status=eq.main`)) ?? [];
+    if (!recipients.length || !(start > Date.now())) return;
+    await markSeen(key);
+    for (const chat of new Set(recipients.map(row => row.chat_id))) {
+      if (!(start > Date.now())) break;
+      await send(chat, text);
+    }
+  };
+
+  for (const e of await upcoming(now + 20 * 60 * minute, now + 28 * 60 * minute)) {
+    await sendForEvent(e, `evr:${e.id}`, `⏰ Предстоящее мероприятие «${e.title}» — ${evWhen(e)}${e.place ? ", " + e.place : ""}.`);
+  }
+  for (const e of await upcoming(now, now + 120 * minute + 1)) {
+    const online = isOnline(e);
+    const left = (Date.parse(e.starts_at) - Date.now()) / minute;
+    const lead = online ? 60 : 120;
+    if (left > lead || left <= 0) continue;
+    await sendForEvent(e, `${online ? "ev1" : "ev2"}:${e.id}`,
+      `⏰ Скоро ${online ? "онлайн" : "вживую"} — «${e.title}», ${evWhen(e)}${e.place ? ", " + e.place : ""}.`);
+  }
 }
 
 async function moderate(cbq: any) {
@@ -1141,7 +1156,7 @@ async function onMessage(m: any) {
   else await setUser(chat, { last_at: new Date().toISOString(), name: from.first_name ?? u.name, username: from.username ?? u.username });
   if (own && from.id === own && await ownerCmd(chat, m, text)) return;
 
-  const menuWord = /^(🔎|📢|⚖️|🛡|✉️|🎯|⏰|\/)/.test(text);
+  const menuWord = /^(🔎|📢|⚖️|🛡|✉️|🎯|⏰|🤝|\/)/.test(text);
   if (u.step === "city" && !menuWord) { await setUser(chat, { step: null }); await findJobs(chat, text); if (u.age == null) await askAge(chat); return; }
   if (u.step === "p_age" && !menuWord && /^\s*(\d{1,2}\+?|не скажу|не хочу|нет)\s*$/i.test(text)) {
     const a = Number(text.match(/\d+/)?.[0] ?? 0); const age = a ? Math.min(30, Math.max(14, a)) : 99;   // 99 — не сказал, возраст не фильтрую
@@ -1196,6 +1211,10 @@ async function onMessage(m: any) {
   }
   if ((text === "/app" || text.startsWith("/app@")) && isVk(chat)) { await send(chat, "Все вакансии с фильтрами по городу и возрасту: " + SITE, MENU); return; }
   if (text === "/app" || text.startsWith("/app@")) { await send(chat, "Все вакансии с фильтрами по городу и возрасту — прямо в Telegram 👇", appButton(u.city && u.city !== "удалённо" ? u.city : "")); return; }
+  if (text.startsWith("🤝") || /^\/invite(?:@\w+)?$/.test(text)) {
+    await send(chat, "Одна ссылка для друзей и работодателей. Скопируй её в профиле — " + new URL("profile.html#invites", SITE).href, MENU);
+    return;
+  }
   if (text.startsWith("/privacy")) { await send(chat, PRIVACY_LONG, MENU); return; }
   if (text.startsWith("/forget")) {
     await db("DELETE", `bot_questions?chat_id=eq.${chat}`, undefined, "return=minimal");
@@ -1242,6 +1261,7 @@ Deno.serve(async (req) => {
   // обход из самой базы (pg_cron, шаг 23): ключ обхода — в bot_config.tick_key
   const tk = req.headers.get("x-tick-key");
   if (tk) { const want = await cfg("tick_key"); return tk.length >= 32 && tk === want ? new Response(await tick().catch((e) => { console.error(e); return "err"; })) : new Response("forbidden", { status: 403 }); }
+  if (!TG) return new Response("bot not configured", { status: 503 });
   // Telegram присылает секрет, который мы задали при setWebhook (sha256 от токена) — чужие запросы отбрасываем
   const want = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(TG)))).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
   if (req.headers.get("x-telegram-bot-api-secret-token") !== want) return new Response("forbidden", { status: 403 });

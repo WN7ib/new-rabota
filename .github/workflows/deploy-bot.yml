@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["supabase/**", "migration-4-bot.sql", ".github/workflows/deploy-bot.yml"]
+    paths: ["supabase/**", "migration-4-bot.sql", "migration-40-reminder-expiry.sql", ".github/workflows/deploy-bot.yml"]
 
 env:
   PROJECT_REF: htachxunemajeawnbccy
@@ -50,6 +50,15 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: supabase functions deploy tg-bot --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
 
+      - name: Срок действия напоминаний личной Неви
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          jq -Rs '{query: .}' migration-40-reminder-expiry.sql > /tmp/q-reminders.json
+          curl --fail-with-body -sS -X POST "https://api.supabase.com/v1/projects/$PROJECT_REF/database/query" \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" -H "Content-Type: application/json" --data @/tmp/q-reminders.json
+          supabase functions deploy newi-bot --project-ref "$PROJECT_REF" --no-verify-jwt --use-api
+
       - name: Секреты функции
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
@@ -65,11 +74,13 @@ jobs:
           TGT: ${{ secrets.TG_BOT_TOKEN }}
         run: |
           SECRET=$(printf %s "$TGT" | sha256sum | cut -c1-32)
-          curl -s "https://api.telegram.org/bot$TGT/setWebhook" \
-            --data-urlencode "url=https://$PROJECT_REF.supabase.co/functions/v1/tg-bot" \
+          url="https://$PROJECT_REF.supabase.co/functions/v1/tg-bot"
+          curl --fail-with-body -sS "https://api.telegram.org/bot$TGT/setWebhook" \
+            --data-urlencode "url=$url" \
             --data-urlencode "secret_token=$SECRET" \
             --data-urlencode 'allowed_updates=["message","callback_query"]' \
-            --data-urlencode "drop_pending_updates=false"; echo
-          curl -s "https://api.telegram.org/bot$TGT/setMyCommands" -H 'Content-Type: application/json' \
-            -d '{"commands":[{"command":"start","description":"Меню"},{"command":"find","description":"Найти работу"},{"command":"add_job","description":"Разместить вакансию"},{"command":"help","description":"Что умеет бот"}]}'; echo
-          curl -s "https://api.telegram.org/bot$TGT/getWebhookInfo"; echo
+            --data-urlencode "drop_pending_updates=false" | jq -e '.ok == true'
+          curl --fail-with-body -sS "https://api.telegram.org/bot$TGT/setMyCommands" -H 'Content-Type: application/json' \
+            -d '{"commands":[{"command":"start","description":"Меню"},{"command":"find","description":"Найти работу"},{"command":"add_job","description":"Разместить вакансию"},{"command":"invite","description":"Пригласить друга или работодателя"},{"command":"help","description":"Что умеет бот"}]}' | jq -e '.ok == true'
+          curl --fail-with-body -sS "https://api.telegram.org/bot$TGT/getWebhookInfo" \
+            | jq -e --arg url "$url" 'select(.ok and .result.url == $url) | .result | {url, pending_update_count, last_error_message}'

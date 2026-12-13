@@ -64,6 +64,7 @@
     <section class="pc"><h2>Мои мероприятия</h2><div id="evs"></div><a class="btn btn-ghost btn-sm" href="events.html" style="align-self:flex-start;text-decoration:none">Все мероприятия</a></section>
     <section class="pc"><h2>Резюме</h2><div id="res"></div></section>
     <section class="pc"><h2>Я работодатель</h2><div id="emp"></div></section>
+    <section class="pc" id="invites"><h2>Приглашения</h2><div id="referrals"></div></section>
     <section class="pc" id="syncCard">
       <h2>На всех устройствах</h2>
       <div id="sync"></div>
@@ -83,6 +84,7 @@
 <script src="vendor/supabase.js?v=1"></script>
 <script src="config.js?v=2"></script>
 <script src="common.js?v=6"></script>
+<script src="referrals.js?v=3"></script>
 <script>
 (function(){
   const {sb,el,toast}=NR;
@@ -127,7 +129,8 @@
     const ap=ls.get("nr-applied",[]),ab=$("#applied");ab.textContent="";$("#acount").textContent=ap.length?ap.length+" шт.":"";
     if(!ap.length)ab.append(el("p","empty-s","Здесь будут вакансии, где ты нажал(а) «Откликнуться»."));
     else ap.slice(0,8).forEach(x=>ab.append(mini(x,[x.c,"отклик "+new Date(x.at).toLocaleDateString("ru-RU",{day:"numeric",month:"short"})].filter(Boolean).join(" · "))));
-    const ev=ls.get("nr-events",[]).filter(x=>new Date(x.at)>new Date(Date.now()-86400e3)),eb=$("#evs");eb.textContent="";
+    const now=Date.now();
+    const ev=ls.get("nr-events",[]).filter(x=>Date.parse(x.at)>now).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)),eb=$("#evs");eb.textContent="";
     if(!ev.length)eb.append(el("p","empty-s","Записывайся на мероприятия — они появятся здесь."));
     else ev.forEach(x=>{const d=el("div","mini");d.append(el("b",null,x.t),el("span",null,new Date(x.at).toLocaleString("ru-RU",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})+(x.p?" · "+x.p:"")));eb.append(d)});
     const r=ls.get("nr-resume",null),rb=$("#res");rb.textContent="";

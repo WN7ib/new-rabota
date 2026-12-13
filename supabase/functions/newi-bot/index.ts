@@ -81,13 +81,16 @@ async function giveBack(): Promise<boolean> {
 // ───────── напоминания: шлю только когда телефон молчит ─────────
 async function dueReminders(): Promise<number> {
   const now = new Date(), from = new Date(now.getTime() - 6 * 3600e3);
-  const rows = await db("GET", `newi_rem?select=id,at,text&sent_at=is.null&at=lte.${enc(now.toISOString())}&at=gte.${enc(from.toISOString())}&order=at.asc&limit=20`) ?? [];
+  const rows = await db("GET", `newi_rem?select=id,at,text,expires_at&sent_at=is.null&at=lte.${enc(now.toISOString())}&at=gte.${enc(from.toISOString())}&or=(expires_at.is.null,expires_at.gt.${enc(now.toISOString())})&order=at.asc&limit=20`) ?? [];
+  let sent = 0;
   for (const r of rows) {
+    if (r.expires_at && Date.parse(r.expires_at) <= Date.now()) continue;
     const late = now.getTime() - new Date(r.at).getTime() > 10 * 60e3;
     await toOwner("⏰ Напоминаю: " + r.text + (late ? "\n(с сервера, с опозданием: телефон был не на связи)" : "\n(с сервера: телефон не на связи)"));
     await db("PATCH", `newi_rem?id=eq.${enc(r.id)}`, { sent_at: now.toISOString() }, "return=minimal");
+    sent++;
   }
-  return rows.length;
+  return sent;
 }
 
 async function tick(): Promise<string> {
@@ -117,8 +120,15 @@ async function sync(b: any): Promise<Response> {
   const rems = Array.isArray(b.rems) ? b.rems.slice(0, 100) : [];
   await db("DELETE", `newi_rem?sent_at=is.null`, undefined, "return=minimal");
   await db("DELETE", `newi_rem?at=lt.${enc(new Date(Date.now() - 2 * 86400e3).toISOString())}`, undefined, "return=minimal");
-  const fresh = rems.filter((r: any) => r?.id && r?.at && r?.t && !done.includes(String(r.id)))
-    .map((r: any) => ({ id: String(r.id).slice(0, 80), at: new Date(Number(r.at)).toISOString(), text: String(r.t).slice(0, 500) }));
+  const now = Date.now();
+  const fresh = rems.flatMap((r: any) => {
+    if (!r?.id || !r?.t || done.includes(String(r.id))) return [];
+    const at = new Date(Number(r.at));
+    const expires = r.expires == null ? null : new Date(Number(r.expires));
+    if (!Number.isFinite(at.getTime()) || (expires && !(expires.getTime() > now))) return [];
+    return [{ id: String(r.id).slice(0, 80), at: at.toISOString(), text: String(r.t).slice(0, 500),
+      expires_at: expires?.toISOString() ?? null }];
+  });
   if (fresh.length) await db("POST", "newi_rem", fresh, "resolution=merge-duplicates,return=minimal");
   const learned = (await db("GET", "newi_log?select=id,q,a&order=id.asc&limit=100")) ?? [];
   if (learned.length) await db("DELETE", `newi_log?id=lte.${learned[learned.length - 1].id}`, undefined, "return=minimal");

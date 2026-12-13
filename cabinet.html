@@ -52,6 +52,7 @@
 <script src="vendor/supabase.js?v=1"></script>
 <script src="config.js?v=2"></script>
 <script src="common.js?v=6"></script>
+<script src="referrals.js?v=3"></script>
 <script src="geo.js"></script>
 <script>
 (function(){
@@ -81,7 +82,7 @@
     const hint=el("p","hint","Нажми «Старт» в боте. Если Telegram не открылся — ");const l=el("a",null,"открой ссылку");l.href=url;l.target="_blank";l.rel="noopener";hint.append(l,document.createTextNode("."));btn.after(hint);
     for(let i=0;i<240;i++){await new Promise(r=>setTimeout(r,2500));
       const {data}=await sb.rpc("emp_login_check",{p_nonce:nonce});
-      if(data){T=data;ls.set("nr-emp",T);
+      if(data){T=data;ls.set("nr-emp",T);window.nrTrackInvite?.();
         for(const it of ls.get("nr-my",[]))await sb.rpc("emp_claim",{t:T,vid:it.id,k:it.k}).then(()=>{},()=>{});
         toast("Вошёл ✅");render();return}}
     btn.disabled=false;btn.textContent="Войти через Telegram";hint.remove();toast("Время вышло, попробуй ещё раз");
