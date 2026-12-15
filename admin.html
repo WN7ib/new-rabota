@@ -742,7 +742,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     const add=(key,src,who,tg,row)=>{let t=th.get(key);if(!t){t={key,src,who:"",tg:"",rows:[],last:0,open:0};th.set(key,t)}
       if(who&&!t.who)t.who=who;if(tg&&!t.tg)t.tg=tg;t.rows.push(row);t.last=Math.max(t.last,new Date(row.created_at).getTime(),row.answered_at?new Date(row.answered_at).getTime():0);if(!row.a)t.open++};
     (site.data||[]).forEach(r=>add("s:"+r.session,"сайт",r.who_name,r.who_tg,r));
-    (bot.data||[]).forEach(r=>add("b:"+r.chat_id,Number(r.chat_id)<0?"ВК / бот":"Telegram",r.name,Number(r.chat_id)<0?"":r.username,r));
+    (bot.data||[]).forEach(r=>add("b:"+r.chat_id,Number(r.chat_id)>=8e15?"ВК / бот":"Telegram",r.name,Number(r.chat_id)>=8e15?"":r.username,r));
     const all=[...th.values()].sort((a,b)=>b.last-a.last);
     const failed=[site.error?"Сайт":null,bot.error?"Telegram":null].filter(Boolean);
     $("#cstatus").textContent=[all.length?all.length+" собесед.":"",failed.length?"Не загрузилось: "+failed.join(", "):""].filter(Boolean).join(" · ");
@@ -775,7 +775,8 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
         act.append(inp,b);
       } else if(t.src==="Telegram"||t.src==="ВК / бот"){
         if(telegramName){const a=el("a","btn btn-sm btn-ghost","Написать @"+telegramName+" в Telegram");a.href="https://t.me/"+telegramName;a.target="_blank";a.rel="noopener";act.append(a)}
-        if(pend)act.append(el("span","date","Чтобы ответ ушёл от бота — ответь реплаем на его сообщение с этим вопросом в Telegram."));
+        if(t.src==="ВК / бот"){const id=Number(t.key.slice(2))-8e15;if(Number.isSafeInteger(id)&&id>0){const a=el("a","btn btn-sm btn-ghost","Открыть профиль ВК");a.href="https://vk.com/id"+id;a.target="_blank";a.rel="noopener";act.append(a)}}
+        if(pend)act.append(el("span","date","Чтобы ответ ушёл от бота — ответь реплаем на уведомление рабочего бота в Telegram."));
       }
       if(act.childNodes.length)c.append(act);
       list.append(c);
