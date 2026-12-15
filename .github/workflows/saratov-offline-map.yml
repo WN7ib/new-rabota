@@ -1,0 +1,43 @@
+name: Build Saratov offline map
+on:
+  workflow_dispatch:
+  push:
+    branches: [gpt/offline-vacancy-points]
+    paths: ['.github/workflows/saratov-offline-map.yml']
+permissions:
+  contents: write
+jobs:
+  build:
+    if: github.ref == 'refs/heads/gpt/offline-vacancy-points'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract Saratov from official regional dataset
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y osmium-tool
+          curl --fail --location --retry 2 --max-time 600 -o /tmp/volga.osm.pbf https://download.geofabrik.de/russia/volga-fed-district-latest.osm.pbf
+          osmium extract -b 45.80,51.40,46.24,51.72 --strategy complete_ways /tmp/volga.osm.pbf -o /tmp/saratov.osm.pbf
+          osmium tags-filter /tmp/saratov.osm.pbf w/highway=residential,living_street,pedestrian,footway,path,steps,service,unclassified,tertiary,tertiary_link,secondary,secondary_link,primary,primary_link,track -o /tmp/walk.osm.pbf
+          osmium cat /tmp/walk.osm.pbf -o /tmp/walk.osm
+          python3 tools/build_offline_map.py /tmp/walk.osm offline/saratov-streets.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("offline/saratov-streets.json")
+          j=json.loads(p.read_text())
+          assert len(j["nodes"])>1000 and len(j["edges"])>1000
+          assert j["license"]=="ODbL-1.0"
+          PY
+      - name: Publish graph only to the isolated branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add offline/saratov-streets.json
+          git diff --cached --quiet || git commit -m "Build Saratov OSM offline street pack"
+          git push origin HEAD:refs/heads/gpt/offline-vacancy-points
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saratov-offline-map
+          path: offline/saratov-streets.json
