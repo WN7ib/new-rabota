@@ -231,8 +231,18 @@
   $("#modeOff").onclick=()=>setMode("off");$("#modeNewi").onclick=()=>setMode("newi",false,true);
   $("#drone").onclick=()=>openPanel(!panelOpen);$("#newiClose").onclick=()=>openPanel(false);
   // стартовый выбор режима
-  $("#gOff").onclick=()=>{ls.set("nr-chosen",1);$("#gate").hidden=true;setMode("off")};
-  $("#gNewi").onclick=()=>{ls.set("nr-chosen",1);$("#gate").hidden=true;setMode("newi",false,true);try{$("#droneBadge").hidden=false}catch(_){}};
+  function finishStart(mode){
+    if($("#gate").hidden)return;
+    ls.set("nr-chosen",1);$("#gate").hidden=true;
+    const directNewi=mode==="newi"&&location.hash==="#newi";
+    setMode(mode,directNewi,mode==="newi"&&!directNewi);
+    if(mode==="newi"&&!directNewi)$("#droneBadge").hidden=false;
+    // Прямые ссылки на формы работают после выбора режима.
+    if(location.hash==="#add")setTimeout(openForm,300);
+    else if(location.hash==="#post")setTimeout(chooseForm,300);
+  }
+  $("#gOff").onclick=()=>finishStart("off");
+  $("#gNewi").onclick=()=>finishStart("newi");
   {const h=$("#droneHint");if(h)h.onclick=()=>openPanel(true)}
 
   // ═════════ озвучка ═════════
@@ -416,10 +426,7 @@
   $$("#quick .chip").forEach(b=>b.onclick=()=>{push({who:"me",text:b.textContent});run(b.dataset.q)});
   $("#askForm").addEventListener("submit",e=>{e.preventDefault();const i=$("#askInput");userSays(i.value);i.value=""});
 
-  if(location.hash==="#add"){ls.set("nr-chosen",1);setMode(ls.get("nr-mode","off"));setTimeout(openForm,300)}
-  if(location.hash==="#post"){ls.set("nr-chosen",1);setMode(ls.get("nr-mode","off"));setTimeout(chooseForm,300)}
-  else if(location.hash==="#newi"){ls.set("nr-chosen",1);setMode("newi",true)}
-  else if(ls.get("nr-chosen",0)){setMode(ls.get("nr-mode","off"))}
-  else{setMode("off");$("#gate").hidden=false}
+  // Каждый новый вход на главную: предыдущий выбор не пропускает экран.
+  $("#gate").hidden=false;
   load();
 })();
