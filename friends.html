@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<script>try{var t=localStorage.getItem("nr-theme");if(t&&["dark","light"].includes(t))document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<meta name="robots" content="noindex">
+<title>New.Друзья · New.работа</title>
+<link rel="icon" href="favicon.png"><link rel="stylesheet" href="style.css?v=14">
+<style>
+.friends{max-width:780px;margin:0 auto;padding:16px 12px 40px}.friends h1{font-size:clamp(28px,7vw,46px);margin:8px 0}.fr-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:12px 0;min-width:0}.fr-card h2{margin:0 0 8px;font-size:20px}.fr-hero{background:linear-gradient(135deg,#1857af,#087c99);color:white;border-radius:20px;padding:24px}.fr-hero p{margin-bottom:0}.fr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}.fr-num{font-size:34px;font-weight:800;color:var(--accent);display:block}.fr-note{color:var(--muted);font-size:14px}.fr-input{display:flex;flex-direction:column;gap:5px;margin:12px 0}.fr-input input{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px;font:inherit;width:100%;box-sizing:border-box}.fr-total{border-top:1px solid var(--line);padding-top:12px}.fr-row{display:flex;justify-content:space-between;gap:12px;margin:8px 0}.fr-row strong{text-align:right}.fr-status{font-size:13px;font-weight:700}
+</style>
+</head><body>
+<header class="mininav"><div class="wrap"><a class="home" href="./"><img src="logo.png?v=2" alt="">New.работа</a><a href="profile.html">Профиль →</a></div></header>
+<main class="friends">
+<section class="fr-hero"><span class="fr-status">ПРЕДПРОСМОТР · ПРОГРАММА ЕЩЁ НЕ ЗАПУЩЕНА</span><h1>New.Друзья</h1><p>Рекомендуй работу друзьям и получай вознаграждение за их реально выполненные смены.</p></section>
+<div class="fr-grid">
+<section class="fr-card"><h2>Твои друзья</h2><span class="fr-num">10%</span><p>От комиссии New.работа за оплаченные смены приглашённых тобой людей.</p></section>
+<section class="fr-card"><h2>Друзья друзей</h2><span class="fr-num">5%</span><p>От комиссии за смены тех, кого пригласили твои друзья.</p></section>
+</div>
+<section class="fr-card"><h2>Без ограничения срока</h2><p>Приглашение закрепляется за аккаунтом. Вознаграждение за новые подходящие смены начисляется, пока действует программа и соблюдаются её условия. Только два уровня, без вступительных взносов.</p></section>
+<section class="fr-card"><h2>Калькулятор вознаграждения</h2><p class="fr-note">Пример, а не обещание дохода. Суммы комиссий указываются отдельно для каждого уровня.</p>
+<label class="fr-input">Комиссии за смены твоих друзей, ₽<input id="first" type="number" min="0" max="100000000" step="0.01" value="1000" inputmode="decimal"></label>
+<label class="fr-input">Комиссии за смены друзей друзей, ₽<input id="second" type="number" min="0" max="100000000" step="0.01" value="1000" inputmode="decimal"></label>
+<div class="fr-total" aria-live="polite"><div class="fr-row"><span>1-й уровень</span><strong id="one"></strong></div><div class="fr-row"><span>2-й уровень</span><strong id="two"></strong></div><div class="fr-row"><span>Расчётная сумма до налогов</span><strong id="total" class="fr-num"></strong></div></div></section>
+<section class="fr-card"><h2>Как будет работать</h2><p>Персональная ссылка, подтверждённые приглашения, история начислений и запрос на выплату появятся после подключения серверного учёта. Зарплата работника не уменьшается. За регистрацию, возвраты оплаты и неотработанные смены вознаграждения нет.</p><p class="fr-note">Условия участия, возраст, налоги и порядок выплат будут утверждены до запуска. Сейчас здесь нельзя получать или выводить деньги.</p></section>
+</main><script>
+(()=>{const e=id=>document.getElementById(id), rub=new Intl.NumberFormat("ru-RU",{style:"currency",currency:"RUB"});function cents(id){const n=Number(e(id).value);return Number.isFinite(n)?Math.round(Math.max(0,Math.min(100000000,n))*100):0}function calc(){const a=Math.floor(cents("first")/10),b=Math.floor(cents("second")/20);e("one").textContent=rub.format(a/100);e("two").textContent=rub.format(b/100);e("total").textContent=rub.format((a+b)/100)}e("first").addEventListener("input",calc);e("second").addEventListener("input",calc);calc()})();
+</script></body></html>
