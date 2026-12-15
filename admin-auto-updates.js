@@ -15,7 +15,8 @@ function bindAppAutoUpdates(client, panel) {
     message.textContent = "Загружаю настройки…";
     try {
       const {data,error} = await client.from("app_auto_updates").select("app,enabled");
-      if (error || !Array.isArray(data)) throw new Error("Policy unavailable");
+      if (error) throw error;
+      if (!Array.isArray(data)) throw new Error("Policy unavailable");
       known.clear();
       for (const row of data) {
         if (typeof row.enabled === "boolean") known.set(row.app,row.enabled);
@@ -23,10 +24,13 @@ function bindAppAutoUpdates(client, panel) {
       for (const input of switches) input.checked = known.get(input.dataset.autoUpdate) === true;
       message.textContent = switches.every(input => known.has(input.dataset.autoUpdate))
         ? "Настройки загружены." : "Некоторые переключатели недоступны.";
-    } catch {
+    } catch (error) {
       known.clear();
       switches.forEach(input => { input.checked = false; });
-      message.textContent = "Не удалось загрузить настройки автообновления. Проверь подключение и повтори.";
+      message.textContent = ["42P01","PGRST205"].includes(error?.code)
+        ? "Таблица настроек отсутствует. Нужно применить migration-38-app-auto-updates.sql."
+        : error?.code === "42501" ? "Нет доступа к настройкам. Проверь права модератора."
+        : "Не удалось загрузить настройки автообновления. Проверь соединение и повтори.";
     } finally {
       pending = false;
       refresh.disabled = false;
