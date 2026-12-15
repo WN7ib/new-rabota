@@ -365,6 +365,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     <div class="field full"><label for="e-title">Должность</label><input id="e-title" type="text" maxlength="80"></div>
     <div class="field"><label for="e-company">Компания</label><input id="e-company" type="text" maxlength="60"></div>
     <div class="field"><label for="e-city">Город</label><input id="e-city" type="text" maxlength="40" list="cities"></div>
+    <div class="field full"><label for="e-address">Точный рабочий адрес (улица, дом)</label><input id="e-address" type="text" maxlength="160" placeholder="Только публичный адрес места работы"></div>
     <div class="field"><label for="e-type">Тип</label><select id="e-type"><option>Подработка</option><option>Стажировка</option><option>Частичная</option><option>Полная</option><option>Разовая</option><option>Проект</option><option>Волонтёрство</option></select></div>
     <div class="field"><label for="e-age">Берём с</label><select id="e-age"><option value="14">14 лет</option><option value="16">16 лет</option><option value="18">18 лет</option></select></div>
     <div class="field"><label for="e-pay">Оплата</label><input id="e-pay" type="text" maxlength="40"></div>
@@ -554,12 +555,15 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
 
   // редактор
   const sheet=$("#sheet");
+  let editedVacancy=null;
   function openEd(v){
+    editedVacancy=v||null;
     st.editId=v?v.id:null;$("#edTitle").textContent=v?"Изменить вакансию":"Новая вакансия";
     $("#e-title").value=v?.title||"";$("#e-company").value=v?.company||"";$("#e-city").value=v?.city||"";
     $("#e-type").value=v?.type||"Подработка";$("#e-age").value=String(v?.age_min||16);$("#e-pay").value=v?.pay||"";
     $("#e-status").value=v?.status||"approved";$("#e-remote").checked=!!v?.remote;$("#e-pinned").checked=!!v?.pinned;
     $("#e-verified").checked=!!v?.verified;$("#e-exp").value=v?.expires_at||"";
+    $("#e-address").value=v?.address||"";
     $("#e-desc").value=v?.description||"";$("#e-contact").value=v?.contact||"";$("#edErr").hidden=true;sheet.hidden=false;
   }
   $("#addVac").onclick=()=>openEd(null);
@@ -572,6 +576,16 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     const err=$("#edErr");
     if(data.title.length<2||data.contact.length<3){err.textContent="Заполни должность и контакт.";err.hidden=false;return}
     $("#edSave").disabled=true;
+    data.address=data.remote?null:g("#e-address")||null;
+    const moved=data.address!==(editedVacancy?.address||null)||data.city!==(editedVacancy?.city||null);
+    if(!data.address||data.remote){data.lat=null;data.lng=null}
+    else if(moved||editedVacancy?.lat==null||editedVacancy?.lng==null){
+      let geo=null;
+      try{if(window.NRGeo)geo=await NRGeo.addr(data.city,data.address)}catch(_){}
+      data.lat=geo?.lat??null;data.lng=geo?.lng??null;
+      if(!geo&&!confirm("Точный адрес не найден. Сохранить без точки на карте?")){$("#edSave").disabled=false;return}
+      if(geo&&!confirm("Проверь найденный адрес: "+(geo.label||data.address)+". Сохранить точку?")){$("#edSave").disabled=false;return}
+    }
     const res=st.editId?await sb.from("vacancies").update(data).eq("id",st.editId):await sb.from("vacancies").insert(data);
     $("#edSave").disabled=false;
     if(res.error){err.textContent="Не получилось сохранить: "+res.error.message;err.hidden=false;return}
