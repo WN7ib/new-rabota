@@ -218,8 +218,8 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       <button class="chip" type="button" data-v="overview" aria-pressed="true">Обзор</button>
       <button class="chip" type="button" data-v="vac" aria-pressed="false">Вакансии<span class="badge" id="pendBadge" hidden></span></button>
       <button class="chip" type="button" data-v="reports" aria-pressed="false">Жалобы<span class="badge" id="repBadge" hidden></span></button>
-      <button class="chip" type="button" data-v="chat" aria-pressed="false">Вопросы к Newi<span class="badge" id="chatBadge" hidden></span></button>
-      <button class="chip" type="button" data-v="dm" aria-pressed="false">💬 Переписки<span class="badge" id="dmBadge" hidden></span></button>
+      <button class="chip" type="button" data-v="chat" aria-pressed="false">💬 Поддержка Newi<span class="badge" id="chatBadge" hidden></span></button>
+      <button class="chip" type="button" data-v="dm" aria-pressed="false">Чаты работодателей<span class="badge" id="dmBadge" hidden></span></button>
       <button class="chip" type="button" data-v="reviews" aria-pressed="false">Отзывы<span class="badge" id="revBadge" hidden></span></button>
       <button class="chip" type="button" data-v="events" aria-pressed="false">Мероприятия</button>
       <button class="chip" type="button" data-v="orders" aria-pressed="false">Заказы<span class="badge" id="ordBadge" hidden></span></button>
@@ -262,8 +262,8 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
 
     <!-- ВОПРОСЫ К NEWI -->
     <section id="v-chat" hidden style="flex-direction:column;gap:12px;margin-top:14px">
-      <p class="help">Вопросы с сайта в режиме «С Newi». Отвечает Newi с телефона через мессенджер, а если она не знает ответа, вопрос остаётся здесь — можешь ответить сам.</p>
-      <div class="tools"><div class="group" id="ctabs"><button class="chip" type="button" data-c="open" aria-pressed="true">без ответа</button><button class="chip" type="button" data-c="all" aria-pressed="false">все</button><button class="chip" type="button" data-c="threads" aria-pressed="false">💬 История поддержки</button></div><span class="status" id="cstatus"></span></div>
+      <p class="help">История поддержки с сайта и рабочего бота Telegram / ВК. Видно вопрос, ответ и источник ответа, если он записан. Незнакомые вопросы остаются в очереди модератора.</p>
+      <div class="tools"><div class="group" id="ctabs"><button class="chip" type="button" data-c="open" aria-pressed="false">без ответа (сайт)</button><button class="chip" type="button" data-c="all" aria-pressed="false">все (сайт)</button><button class="chip" type="button" data-c="threads" aria-pressed="true">💬 История поддержки</button></div><span class="status" id="cstatus"></span></div>
       <div class="list" id="clist"></div>
     </section>
 
@@ -385,7 +385,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
 <script src="config.js?v=2"></script>
 <script src="geo.js"></script>
 <script src="scam.js?v=1"></script>
-<script src="admin-auto-updates.js?v=1"></script>
+<script src="admin-auto-updates.js?v=2"></script>
 <script>
 (function(){
   const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
@@ -459,7 +459,8 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     if(!adm){$("#notAdmin").hidden=false;return}
     $("#app").hidden=false;
     await loadSettings();
-    go(new URLSearchParams(location.search).get("tab")==="updates" ? "updates" : "overview");
+    const tab=new URLSearchParams(location.search).get("tab");
+    go(["updates","chat","dm"].includes(tab)?tab:"overview");
   }
 
   // навигация
@@ -614,8 +615,15 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     }
   }
 
+  async function saveSiteOwnerReply(row,text){
+    const payload={a:text,answered_at:new Date().toISOString(),answered_by:"owner"};
+    const update=p=>{let q=sb.from("site_chat").update(p).eq("id",row.id);if(!row.a)q=q.is("a",null);else q=q.eq("a",row.a);return q.select("id").maybeSingle()};
+    let result=await update(payload);
+    if(result.error&&/answered_by/.test(result.error.message||"")){delete payload.answered_by;result=await update(payload)}
+    return !result.error&&!!result.data;
+  }
   // вопросы к Newi
-  let ctab="open";
+  let ctab="threads";
   $$("#ctabs .chip").forEach(b=>b.onclick=()=>{ctab=b.dataset.c;$$("#ctabs .chip").forEach(x=>x.setAttribute("aria-pressed",x===b));loadChat()});
   async function loadChat(){
     if(ctab==="threads")return loadThreads();
@@ -638,7 +646,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       if(m.a)c.append(el("p","desc","💬 "+m.a));
       const a=el("div","row-actions");const inp=document.createElement("input");inp.type="text";inp.placeholder=m.a?"Исправить ответ":"Ответить самому";inp.style.flex="1 1 220px";
       const b=el("button","btn btn-sm btn-primary","Отправить");b.type="button";
-      b.onclick=async()=>{const t=inp.value.trim();if(!t)return;const {error}=await sb.from("site_chat").update({a:t,answered_at:new Date().toISOString()}).eq("id",m.id);toast(error?"Не сохранилось":"Ответ отправлен посетителю");loadChat();countBadges()};
+      b.onclick=async()=>{const t=inp.value.trim();if(!t)return;const saved=await saveSiteOwnerReply(m,t);toast(saved?"Ответ отправлен посетителю":"Не сохранилось или вопрос уже изменился");loadChat();countBadges()};
       a.append(inp,b);c.append(a);list.append(c);
     }
   }
@@ -723,17 +731,18 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
 
   // переписки: весь диалог с каждым человеком — с сайта (Newi) и из Telegram-бота
   const tfmt=d=>new Date(d).toLocaleString("ru-RU",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
-  const BY={newi:"Newi",owner:"ты",faq:"готовый ответ"};
+  const BY={newi:"Newi · телефон",owner:"Модератор",faq:"Готовый ответ · скрипт",gemini:"Newi · Gemini"};
   async function loadThreads(){
     $("#cstatus").textContent="Загружаю переписки…";const list=$("#clist");list.textContent="";
-    let site=await sb.from("site_chat").select("id,created_at,q,a,answered_at,session,who_name,who_tg").order("created_at",{ascending:false}).limit(600);
+    let site=await sb.from("site_chat").select("id,created_at,q,a,answered_at,session,who_name,who_tg,answered_by").order("created_at",{ascending:false}).limit(600);
+    if(site.error&&/answered_by/.test(site.error.message||""))site=await sb.from("site_chat").select("id,created_at,q,a,answered_at,session,who_name,who_tg").order("created_at",{ascending:false}).limit(600);
     if(site.error&&/who_/.test(site.error.message||""))site=await sb.from("site_chat").select("id,created_at,q,a,answered_at,session").order("created_at",{ascending:false}).limit(600);
     const bot=await sb.from("bot_questions").select("id,created_at,chat_id,name,username,q,a,answered_at,answered_by").order("created_at",{ascending:false}).limit(600);
     const th=new Map();
     const add=(key,src,who,tg,row)=>{let t=th.get(key);if(!t){t={key,src,who:"",tg:"",rows:[],last:0,open:0};th.set(key,t)}
       if(who&&!t.who)t.who=who;if(tg&&!t.tg)t.tg=tg;t.rows.push(row);t.last=Math.max(t.last,new Date(row.created_at).getTime(),row.answered_at?new Date(row.answered_at).getTime():0);if(!row.a)t.open++};
     (site.data||[]).forEach(r=>add("s:"+r.session,"сайт",r.who_name,r.who_tg,r));
-    (bot.data||[]).forEach(r=>add("b:"+r.chat_id,"Telegram",r.name,r.username,r));
+    (bot.data||[]).forEach(r=>add("b:"+r.chat_id,Number(r.chat_id)<0?"ВК / бот":"Telegram",r.name,Number(r.chat_id)<0?"":r.username,r));
     const all=[...th.values()].sort((a,b)=>b.last-a.last);
     const failed=[site.error?"Сайт":null,bot.error?"Telegram":null].filter(Boolean);
     $("#cstatus").textContent=[all.length?all.length+" собесед.":"",failed.length?"Не загрузилось: "+failed.join(", "):""].filter(Boolean).join(" · ");
@@ -745,7 +754,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       const telegramName=/^[A-Za-z0-9_]{4,32}$/.test(t.tg)?t.tg:"";
       if(telegramName){h.append(" ");const a=el("a",null,"@"+telegramName);a.href="https://t.me/"+telegramName;a.target="_blank";a.rel="noopener";h.append(a)}
       h.append(el("span","src-tag",t.src));
-      const source=t.src==="сайт"?(t.who||telegramName?"Данные указаны посетителем":"Посетитель сайта без профиля"):"Профиль Telegram";
+      const source=t.src==="сайт"?(t.who||telegramName?"Данные указаны посетителем":"Посетитель сайта без профиля"):"Профиль "+t.src;
       left.append(h,el("div","where",source+" · "+t.rows.length+" сообщ."+(t.open?" · без ответа: "+t.open:"")));
       c.append(left,el("div","date",tfmt(t.last)));
       const box=el("div","msgs");const LIM=8;let showAll=false;
@@ -753,7 +762,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
         if(!showAll&&t.rows.length>LIM){const m=el("button","link more","Показать всю переписку ("+t.rows.length+")");m.type="button";m.onclick=()=>{showAll=true;draw()};box.append(m)}
         for(const r of rows){
           const i=el("div","msg in",r.q);i.append(el("small",null,tfmt(r.created_at)));box.append(i);
-          if(r.a){const o=el("div","msg out",r.a);o.append(el("small",null,(t.src==="сайт"?(r.answered_by?BY[r.answered_by]||r.answered_by:"ответ"):(BY[r.answered_by]||"ответ"))+(r.answered_at?" · "+tfmt(r.answered_at):"")));box.append(o)}
+          if(r.a){const o=el("div","msg out",r.a);o.append(el("small",null,(t.src==="сайт"?(r.answered_by?BY[r.answered_by]||r.answered_by:"Автор не записан"):(BY[r.answered_by]||"Автор не записан"))+(r.answered_at?" · "+tfmt(r.answered_at):"")));box.append(o)}
         }};
       draw();c.append(box);
       // ответить: на сайте — в последний вопрос без ответа; в Telegram — через бота (ответь реплаем) или в личку
@@ -762,9 +771,9 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       if(t.src==="сайт"&&pend){
         const inp=document.createElement("input");inp.type="text";inp.placeholder="Ответить на «"+pend.q.slice(0,40)+"»";inp.style.flex="1 1 220px";
         const b=el("button","btn btn-sm btn-primary","Отправить");b.type="button";
-        b.onclick=async()=>{const v=inp.value.trim();if(!v)return;const {error}=await sb.from("site_chat").update({a:v,answered_at:new Date().toISOString()}).eq("id",pend.id);toast(error?"Не сохранилось":"Ответ отправлен — посетитель увидит его на сайте");loadThreads();countBadges()};
+        b.onclick=async()=>{const v=inp.value.trim();if(!v)return;const saved=await saveSiteOwnerReply(pend,v);toast(saved?"Ответ отправлен — посетитель увидит его на сайте":"Не сохранилось или уже ответили");loadThreads();countBadges()};
         act.append(inp,b);
-      } else if(t.src==="Telegram"){
+      } else if(t.src==="Telegram"||t.src==="ВК / бот"){
         if(telegramName){const a=el("a","btn btn-sm btn-ghost","Написать @"+telegramName+" в Telegram");a.href="https://t.me/"+telegramName;a.target="_blank";a.rel="noopener";act.append(a)}
         if(pend)act.append(el("span","date","Чтобы ответ ушёл от бота — ответь реплаем на его сообщение с этим вопросом в Telegram."));
       }
