@@ -24,4 +24,5 @@ begin
 end $$;
 drop trigger if exists nr_site_faq on public.site_chat;
 create trigger nr_site_faq before insert on public.site_chat for each row execute function public.nr_site_faq();
+revoke execute on function public.nr_site_faq() from public, anon, authenticated;
 commit;
