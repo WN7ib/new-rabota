@@ -1,0 +1,17 @@
+name: Server antispam checks
+on:
+  push:
+    branches: [gpt/antispam-server-20261216]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install -g typescript@5.9.3
+      - run: sh tools/tg-bot-test.sh
