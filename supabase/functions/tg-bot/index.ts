@@ -373,6 +373,7 @@ async function weeklyDigest(): Promise<number> {
 }
 
 async function ticket(chat: number, from: any, q: string, why: string) {
+  if (q.trimStart().startsWith("/")) return;
   // вопросы из ВК — сразу «владельцу»: помощник на телефоне отвечает через Telegram и до ВК не достучится (пока ответ не идёт через сервер)
   const ins = await db("POST", "bot_questions", { chat_id: chat, name: from.first_name ?? "", username: from.username ?? "", q: q.slice(0, 1000), ...(isVk(chat) ? { escalated: true } : {}) }, "return=representation");
   const id = ins?.[0]?.id;
@@ -1140,6 +1141,11 @@ async function onMessage(m: any) {
   if (!u) { await db("POST", "bot_users", { chat_id: chat, name: from.first_name ?? "", username: from.username ?? "" }, "resolution=merge-duplicates,return=minimal"); u = { chat_id: chat }; if (!(own && from.id === own)) await send(chat, PRIVACY_SHORT); }
   else await setUser(chat, { last_at: new Date().toISOString(), name: from.first_name ?? u.name, username: from.username ?? u.username });
   if (own && from.id === own && await ownerCmd(chat, m, text)) return;
+  // Slash commands are protocol input, not support questions or AI prompts.
+  if (text.startsWith("/")) {
+    const cmd = text.match(/^\/([a-z0-9_]+)(?:@[a-z0-9_]+)?(?:\s|$)/i)?.[1]?.toLowerCase();
+    if (!cmd || !["start","app","privacy","forget","contact","me","shifts","weekly","chatoff","stop","help","find","jobs","add_job","vacancy"].includes(cmd)) return;
+  }
 
   const menuWord = /^(🔎|📢|⚖️|🛡|✉️|🎯|⏰|\/)/.test(text);
   if (u.step === "city" && !menuWord) { await setUser(chat, { step: null }); await findJobs(chat, text); if (u.age == null) await askAge(chat); return; }
@@ -1220,6 +1226,7 @@ async function onMessage(m: any) {
   if (text.startsWith("🛡")) { await send(chat, SCAM, MENU); return; }
   if (text.startsWith("✉️")) { await setUser(chat, { step: "ticket" }); await send(chat, "Напиши вопрос одним сообщением — передам команде, ответ придёт сюда."); return; }
 
+  if (text.startsWith("/")) return;
   for (const [re, a] of FAQ) if (re.test(text)) {
     await send(chat, a + "\n\n— Неви 🤖", MENU);
     await db("POST", "bot_questions", { chat_id: chat, name: from.first_name ?? "", username: from.username ?? "", q: text.slice(0, 1000), a, answered_at: new Date().toISOString(), answered_by: "faq" }, "return=minimal");
