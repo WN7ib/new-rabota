@@ -338,4 +338,13 @@ T.vacancies.push({ id: "ur1", title: "Бариста срочно", company: "К
   const n0 = to(950).length; await post({ tick: 1 });
   assert.equal(to(950).slice(n0).filter((t) => /СРОЧНО/.test(t)).length, 0, "второй обход не дублирует");
 }
+{
+  const before = T.bot_questions.length, ownerBefore = to(900).length, aiBefore = gem.length;
+  for (const command of ["/al", "/all", "/all test", "/unknown", "/all@SomeBot"]) await msg(912345, "SpamTest", command);
+  assert.equal(T.bot_questions.length, before, "unknown/admin commands never become support tickets");
+  assert.equal(to(900).length, ownerBefore, "no owner notification for commands");
+  assert.equal(gem.length, aiBefore, "commands never invoke AI");
+  await msg(912345, "SpamTest", "/help");
+  assert.match(last(912345).text, /Что я умею/);
+}
 console.log("OK", sent.length, "вызовов Telegram");
