@@ -105,7 +105,7 @@ a.btn{text-decoration:none}
 .rate{display:flex;gap:6px}.rate button{flex:1;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:8px 0;font-size:17px;cursor:pointer;color:var(--muted)}.rate button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .note{font-size:12px;color:var(--muted);margin-top:8px}
 .pin{transform:translate(-50%,-100%);display:inline-flex;align-items:center;gap:4px;white-space:nowrap;border-radius:12px;padding:4px 9px;font:800 12px var(--f-body);color:#fff;background:var(--accent);border:2px solid #fff;box-shadow:0 5px 14px rgb(6 18 40 / .35)}
-.pin.ev{background:var(--good)}.pin.city{background:#7c4dff;font-size:13px;padding:6px 11px}.pin.sel{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+.pin.ev{background:#435970}.pin.ev.free{background:#08734c}.pin.ev.mine{background:#7540c3}.pin.ev.full{background:#576273}.pin.city{background:#7c4dff;font-size:13px;padding:6px 11px}.pin.sel{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent)}
 .mepin{width:18px;height:18px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 30%,transparent)}
 @media (min-width:760px){.ksheet{left:12px;right:auto;width:420px;bottom:12px;border-radius:24px;border-bottom:1px solid var(--line)}.dr{max-width:520px;margin:0 auto;border-radius:24px 24px 0 0}}
 </style>
@@ -123,7 +123,9 @@ a.btn{text-decoration:none}
   </div>
   <div class="chips" id="chips">
     <button class="chip" data-f="all" aria-pressed="true">Всё</button>
-    <button class="chip" data-f="ev" aria-pressed="false">🟢 Смены и события</button>
+    <button class="chip" data-f="free" aria-pressed="false">🟢 Свободно</button>
+    <button class="chip" data-f="mine" aria-pressed="false">🟣 Я записан</button>
+    <button class="chip" data-f="ev" aria-pressed="false">Смены и события</button>
     <button class="chip" data-f="vac" aria-pressed="false">💼 Вакансии</button>
     <button class="chip" data-f="14" aria-pressed="false">С 14 лет</button>
     <button class="chip" data-f="good" aria-pressed="false">★ Хорошие отзывы</button>
@@ -170,6 +172,9 @@ a.btn{text-decoration:none}
   function syncBack(){if(!tg)return;const busy=document.getElementById("ov").classList.contains("on")||window.__sel;busy?tg.BackButton.show():tg.BackButton.hide()}
   // ── «как приложение»: установка на главный экран ──
   let installEv=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEv=e});
+  if(/NewRabotaApp\/2/.test(navigator.userAgent)){
+    const link=document.createElement("a");link.href="/offline-native";link.className="chip";link.textContent="Офлайн";document.getElementById("chips").prepend(link)
+  }
   const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone||/NewRabotaApp/.test(navigator.userAgent);
   if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
   async function install(){
@@ -218,9 +223,21 @@ a.btn{text-decoration:none}
   const key=s=>String(s||"").toLowerCase().replace(/ё/g,"е").replace(/[«»"']/g,"").replace(/\s+/g," ").trim();
   function companyRating(name){const r=RV[key(name)];if(!r||!r.length)return null;return (r.reduce((a,x)=>a+x.rating,0)/r.length)}
   function companies(){const m={};for(const v of VAC){const k=key(v.company)||"__"+v.id;(m[k]=m[k]||{kind:"co",id:"co:"+k,name:v.company||v.title,vac:[]}).vac.push(v)}return Object.values(m)}
+  let seats=null;
+  function shiftState(e){
+    try{if(JSON.parse(localStorage.getItem("nr-events")||"[]").some(x=>x.id===e.id))return ["mine","✓ Я записан"]}catch{}
+    if(!seats||!(Number(e.capacity)>0))return ["unknown","Смена"];
+    const left=Number(e.capacity)-(seats.get(e.id)||0);
+    return left>0?["free","Свободно "+left]:["full","Резерв"];
+  }
+  async function refreshSeats(){
+    seats=null;
+    try{const r=await sb.rpc("event_counts");if(!r.error&&Array.isArray(r.data))seats=new Map(r.data.map(x=>[x.event_id,Number(x.n)]))}catch{}
+  }
   function pass(o){
     const q=key($("#q").value);
     if(q&&!key([o.name,o.title,o.place,o.kind,...(o.vac||[]).map(v=>v.title+" "+v.type)].join(" ")).includes(q))return false;
+    if(filter==="mine"||filter==="free")return o.kind==="ev"&&shiftState(o)[0]===filter;
     if(filter==="ev")return o.kind==="ev";
     if(filter==="vac")return o.kind==="co";
     if(filter==="14")return o.kind==="co"?o.vac.some(v=>v.age_min<=14):false;
@@ -230,7 +247,7 @@ a.btn{text-decoration:none}
   function draw(){
     layer.clearLayers();
     for(const e of EV){if(!pass(e))continue;
-      const html=`<div class="pin ev${sel&&sel.id===e.id?" sel":""}">🟢 ${esc(e.title.slice(0,22))}</div>`;
+      const html=`<div class="pin ev ${shiftState(e)[0]}${sel&&sel.id===e.id?" sel":""}">${shiftState(e)[1]} · ${esc(e.title.slice(0,22))}</div>`;
       L.marker([e.lat,e.lng],{icon:L.divIcon({className:"",html,iconSize:[0,0]}),title:e.title}).on("click",()=>open(e)).addTo(layer)}
     const cos=companies().filter(pass);
     if(cos.length){const n=cos.reduce((a,c)=>a+c.vac.length,0);
@@ -247,9 +264,9 @@ a.btn{text-decoration:none}
   window.__home=()=>home();
   function home(){
     sel=null;window.__sel=null;syncBack();closeRoute(false);
-    const cos=companies(),nv=VAC.length,ne=EV.length;
+    const cos=companies(),nv=VAC.filter(v=>filter!=="mine"&&filter!=="free").length,ne=EV.filter(pass).length;
     C.innerHTML=`<div class="ttl"><div><h2>Саратов</h2><div class="sub">${ne} ${word(ne,"смена или событие","смены и события","смен и событий")} на карте · ${nv} ${word(nv,"вакансия","вакансии","вакансий")}</div></div></div>
-      <div class="sec">Ближайшие смены и события</div><div class="klist">${EV.slice(0,4).map(e=>`<div class="item" data-ev="${e.id}"><div><b>${esc(e.title)}</b><span>${esc([e.evkind,fmt(e.starts_at)].join(" · "))}</span></div><span>›</span></div>`).join("")||'<div class="sub">Пока нет смен с точным адресом.</div>'}</div>
+      <div class="sec">Ближайшие смены и события</div><div class="klist">${EV.filter(pass).slice(0,4).map(e=>`<div class="item" data-ev="${e.id}"><div><b>${shiftState(e)[1]} · ${esc(e.title)}</b><span>${esc([e.evkind,fmt(e.starts_at)].join(" · "))}</span></div><span>›</span></div>`).join("")||'<div class="sub">Нет смен с точным адресом по этому фильтру.</div>'}</div>
       <div class="sec">Работодатели <a href="#" id="allVac" style="color:var(--accent)">все →</a></div><div class="klist">${cos.slice(0,4).map(coRow).join("")||'<div class="sub">Вакансий в Саратове пока нет.</div>'}</div>
       <div class="sec">Новые смены — первыми</div>${SUBS}
       <div class="note">Удалёнка для всей России — на <a href="./?remote=1">главной</a>.</div>`;
@@ -272,7 +289,7 @@ a.btn{text-decoration:none}
       map.setView([o.lat,o.lng],Math.max(map.getZoom(),15));
       C.innerHTML=`<div class="ttl"><div><h2>${esc(o.title)}</h2><div class="sub">${esc([o.place,"Саратов"].filter(Boolean).join(", "))}</div></div><span class="star" style="background:var(--good)">${esc(o.evkind)}</span></div>
         <div class="ktags"><span class="tg good">📅 ${esc(fmt(o.starts_at))}</span>${o.capacity?`<span class="tg">мест: ${o.capacity}</span>`:""}</div>
-        <div class="cta"><button class="btn btn-primary" id="rt">➤ Маршрут</button><a class="btn btn-ghost" href="events.html#e-${o.id}">Записаться</a><button class="btn btn-ghost" id="vc">🔊 Голос</button></div>
+        <div class="cta"><button class="btn btn-primary" id="rt">➤ Маршрут</button><a class="btn btn-ghost" href="events.html#e-${o.id}">${shiftState(o)[0]==="mine"?"Моя запись":shiftState(o)[0]==="full"?"В резерв":"Записаться"}</a><button class="btn btn-ghost" id="vc">🔊 Голос</button></div>
         ${o.description?`<div class="item"><span style="white-space:pre-line">${esc(o.description.slice(0,600))}</span></div>`:""}
         <div class="sec">Отметил выход на смену?</div><button class="btn btn-ghost" id="sh" style="width:100%;justify-content:center">+ Смена (для прокачки Неви)</button>`;
       $("#rt").onclick=()=>route(o);$("#sh").onclick=shift;
@@ -480,12 +497,14 @@ a.btn{text-decoration:none}
     if(v.error)v=await sb.from("vacancies").select("id,title,company,city,type,age_min,pay,remote").eq("status","approved").limit(500);
     const allV=(v.data||[]).filter(x=>!x.expires_at||x.expires_at>=today);
     VAC=allV.filter(x=>isSar(x.city)&&!x.remote);
-    if(!VAC.length)VAC=allV;   // в Саратове пока пусто — не показываю «0», а все вакансии (с городом/удалёнкой в строке)
+    //    // в Саратове пока пусто — не показываю «0», а все вакансии (с городом/удалёнкой в строке)
     let e=await sb.from("events").select("id,title,starts_at,place,city,kind,description,capacity,listed,lat,lng").gte("starts_at",new Date().toISOString()).order("starts_at").limit(300);
-    EV=(e.data||[]).filter(x=>x.listed!==false&&x.lat!=null&&x.lng!=null).map(x=>({...x,evkind:x.kind,kind:"ev"}));
+    await refreshSeats();
+    EV=(e.data||[]).filter(x=>isSar(x.city)&&x.listed!==false&&x.lat!=null&&x.lng!=null).map(x=>({...x,evkind:x.kind,kind:"ev"}));
     const r=await sb.from("reviews").select("company,rating,body,author,created_at").eq("status","approved").order("created_at",{ascending:false}).limit(1000);
     for(const x of r.data||[])(RV[key(x.company)]=RV[key(x.company)]||[]).push(x);
     draw();home();
+    addEventListener("pageshow",async evt=>{if(evt.persisted){await refreshSeats();draw();if(!sel)home()}});
     if(EV.length){const b=L.latLngBounds(EV.map(x=>[x.lat,x.lng]).concat([SAR]));map.fitBounds(b,{padding:[120,60],maxZoom:14})}
     const want=(location.search.match(/[?&]e=([0-9a-f-]{36})/)||[])[1];if(want)open(EV.find(x=>x.id===want));
   })();
