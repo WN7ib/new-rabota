@@ -90,11 +90,11 @@
   <p class="warn" id="freeNote" hidden style="padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--good) 12%,transparent);border:1px solid var(--good)">🎁 <b>Сейчас, на запуске, всё бесплатно</b> — размещение, «🔥 Срочно» и подбор людей. Цены ниже начнут действовать позже, мы заранее предупредим.</p>
   <div class="plans">
     <div class="plan"><h3>Базовый</h3><div class="pp">0 ₽</div><p>Размещение вакансии после проверки, отклики приходят в кабинет по личной ссылке.</p><a class="btn btn-ghost" href="./#add">Разместить</a></div>
-    <div class="plan"><h3>В топ 7 дней</h3><div class="pp"><span data-price="top7">500</span> ₽</div><p>Вакансия закреплена вверху списка на 7 дней.</p><div class="promo">🎁 Первым 10 компаниям — бесплатно за отзыв</div><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
-    <div class="plan"><h3>Срочно + канал</h3><div class="pp"><span data-price="urgent">750</span> ₽</div><p>Метка «Срочно», пост в канале @NEWIrabota и рассылка подходящим кандидатам в Telegram-боте.</p><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
+    <div class="plan"><h3>В топ 7 дней</h3><div class="pp"><span data-price="top7">529</span> ₽</div><p>Вакансия закреплена вверху списка на 7 дней.</p><div class="promo">🎁 Первым 10 компаниям — бесплатно за отзыв</div><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
+    <div class="plan"><h3>Срочно + канал</h3><div class="pp"><span data-price="urgent">799</span> ₽</div><p>Метка «Срочно», пост в канале @NEWIrabota и рассылка подходящим кандидатам в Telegram-боте.</p><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
     <div class="plan hot"><h3>Смена под ключ</h3><div class="pp"><span data-price="shift">1 000</span> ₽ <small>/ выход</small></div><p>Подбор конкретного человека на смену, контроль выхода через бота, гарантия бесплатной замены. Разово, на неделю, месяц или свой срок.</p><a class="btn btn-primary" href="#shift">Заказать</a></div>
-    <div class="plan"><h3>Проверка ✓ (год)</h3><div class="pp"><span data-price="verify">1 500</span> ₽</div><p>Значок «Проверенная компания» на всех ваших вакансиях — подросткам и родителям спокойнее.</p><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
-    <div class="plan"><h3>Бизнес (месяц)</h3><div class="pp"><span data-price="business">2 000</span> ₽ <small>/ мес</small></div><p>До 5 вакансий в топе, значок проверки, приоритет в рассылках.</p><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
+    <div class="plan"><h3>Проверка ✓ (год)</h3><div class="pp"><span data-price="verify">1 599</span> ₽</div><p>Значок «Проверенная компания» на всех ваших вакансиях — подросткам и родителям спокойнее.</p><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
+    <div class="plan"><h3>Бизнес (месяц)</h3><div class="pp"><span data-price="business">2 099</span> ₽ <small>/ мес</small></div><p>До 5 вакансий в топе, значок проверки, приоритет в рассылках.</p><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
   </div>
 
   <h2 id="shift">Заявка на смену под ключ</h2>
@@ -169,7 +169,7 @@
 (function(){
   const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
   const {sb, el, toast} = window.NR;
-  const P={shift:1000,shift_adult:1500,top7:500,urgent:750,verify:1500,business:2000}; let S={};
+  const P={shift:1000,shift_adult:1500,top7:529,urgent:799,verify:1599,business:2099}; let S={};
   const rub=n=>Math.round(n).toLocaleString("ru-RU")+" ₽";
   const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
   NR.settings().then(s=>{S=s||{};Object.assign(P,Object.fromEntries(Object.entries(S.prices||{}).filter(([,v])=>+v>=0)));
