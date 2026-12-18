@@ -7,6 +7,10 @@
 <script src="newnet-theme.js"></script>
 <title>Вакансия · New.работа</title>
 <meta name="description" content="Вакансия для молодёжи на New.работа: работа и подработка с 14 лет.">
+<meta property="og:title" content="New.работа · Вакансии, смены и карта">
+<meta property="og:description" content="Найти работу рядом, скачать приложение или разместить вакансию. Официальные ссылки проекта.">
+<meta property="og:url" content="https://newrabota.site/links.html">
+<meta property="og:image" content="https://newrabota.site/icon-512.png">
 <meta name="theme-color" content="#2F86F5">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="stylesheet" href="style.css?v=14">
@@ -64,7 +68,7 @@
   const ct=el("div","contact");ct.style.display="flex";ct.append(el("span","lbl","Отклик"),el("code",null,v.contact));box.append(ct);
   const act=el("div","actions");
   if(!expired){act.append(NR.respondButton(v));if(v.employer_id)act.append(NR.applyButton(v))}
-  const share=el("button","fav","🔗 Скопировать ссылку");share.type="button";share.onclick=()=>NR.copy(location.href);
+  const share=el("button","fav","🔗 Скопировать ссылку");share.type="button";share.onclick=()=>NR.copy("https://newrabota.site/vacancy.html?id="+encodeURIComponent(id));
   const rep=el("button","subtle","Пожаловаться");rep.type="button";rep.style.marginLeft="auto";rep.onclick=()=>NR.reportDialog(v);
   act.append(share,rep);box.append(act);
   if(v.age_min<16)box.append(el("p","hint","Если тебе 14–15: понадобится согласие родителя и органа опеки. Как его оформить — в гиде подростку."));
