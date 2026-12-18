@@ -332,12 +332,15 @@
     toast("Платёж ещё обрабатывается. Услуга включится сама, как только банк подтвердит.");render()})();
   function promote(v,k){
     const sh=el("div","sheet"),f=el("form","form");f.noValidate=true;
-    f.append(el("h2",null,"Продвинуть «"+v.title+"»"),el("p","hint full","Выбери услугу. Оплата по СБП или картой сразу после заказа, услуга включится сама."));
+    f.append(el("h2",null,"Продвинуть «"+v.title+"»"),el("p","hint full","Выбери услугу и проверь сумму перед оплатой."));
     let pick="top7";const list=el("div","full");list.style.cssText="display:flex;flex-direction:column;gap:8px";
     Object.keys(PROD).forEach(p=>{const price=(S.prices&&S.prices[p]!=null)?S.prices[p]:PDEF[p];const lab=el("label","check");lab.style.alignItems="flex-start";
       const r=document.createElement("input");r.type="radio";r.name="prod";r.value=p;r.checked=p===pick;r.onchange=()=>pick=p;
       const t=el("span");t.append(el("b",null,PROD[p]+" — "+price.toLocaleString("ru-RU")+" ₽"),document.createElement("br"),el("small",null,PDESC[p]));lab.append(r,t);list.append(lab)});
     f.append(list);
+    const termsLink=el("a","full","Условия продвижения «В топ» и «Срочно»");
+    termsLink.href="requisites.html#terms";termsLink.target="_blank";termsLink.rel="noopener";
+    f.append(termsLink);
     const d=el("div","field full");const ci=document.createElement("input");ci.maxLength=120;ci.placeholder="@telegram, телефон или почта";ci.value=v.contact||"";d.append(el("label",null,"Контакт для чека и связи"),ci);f.append(d);
     const err=el("p","err");err.hidden=true;f.append(err);
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();const s=el("button","btn btn-primary","Заказать");s.type="submit";row.append(c,s);f.append(row);
