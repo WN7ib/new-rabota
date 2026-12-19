@@ -153,6 +153,19 @@
         ol.append(el("b",null,"Заказы: "),document.createTextNode(os.map(o=>PROD[o.product]+" — "+OST[o.status]).join("; ")));box.append(ol);
         const un=os.filter(o=>o.status==="new"||o.status==="invoiced");
         for(const o of un){const pr=el("div","acts");pr.style.marginTop="6px";pr.append(el("span","hint","Заказ "+o.id.slice(0,8)+": "+PROD[o.product]+" — "+Number(o.price).toLocaleString("ru-RU")+" ₽ "));
+          if(["top7","urgent"].includes(o.product) && (await paymentOptions)?.yookassa){
+            const pay=el("button","btn btn-sm btn-primary","Оплатить через ЮКассу · "+Number(o.price).toLocaleString("ru-RU")+" ₽");
+            pay.type="button";pay.onclick=()=>payNow(o,v.id,it.k,"yookassa",pay);
+            pr.append(pay);
+            if(o.status==="invoiced"){
+              const verifyPay=el("button","btn btn-sm btn-ghost","Проверить оплату");verifyPay.type="button";
+              verifyPay.onclick=async()=>{verifyPay.disabled=true;const result=await payCall({action:"check",order:o.id,vid:v.id,k:it.k});verifyPay.disabled=false;
+                toast(result.status==="paid"?"Оплата подтверждена":result.status==="cancelled"?"Платёж отменён":result.ok?"Оплата пока не подтверждена":"Не удалось проверить оплату");
+                if(["paid","cancelled"].includes(result.status))render()};
+              pr.append(verifyPay);
+            }
+            box.append(pr,el("p","hint","В ЮКассе можно выбрать способ оплаты. Сумма одинакова."));continue;
+          }
           const total=Number(o.price).toLocaleString("ru-RU")+" ₽";
           const p1=el("button","btn btn-sm btn-primary","СБП · "+total+" · Рекомендуем");p1.type="button";p1.onclick=()=>payNow(o,v.id,it.k,"sbp",p1);
           const p2=el("button","btn btn-sm btn-ghost","Картой · "+total);p2.type="button";p2.onclick=()=>payNow(o,v.id,it.k,"card",p2);pr.append(p1,p2);box.append(pr,el("p","hint","Сумма одинакова. New.работа не добавляет комиссию за оплату."))}
@@ -313,11 +326,14 @@
     try{const r=await fetch(PAY_FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:NR_CONFIG.supabaseKey,Authorization:"Bearer "+NR_CONFIG.supabaseKey},body:JSON.stringify(body)});
       let j={};try{j=await r.json()}catch(e){}return {ok:r.ok,code:r.status,...j}}catch(e){return {ok:false,code:0,error:"net"}}
   }
+  var paymentOptions=payCall({action:"options"});
   async function payNow(o,vid,k,method,btn){
     if(btn)btn.disabled=true;
     const r=await payCall({action:"create",order:o.id,vid,k,method});
     if(btn)btn.disabled=false;
     if(r.ok&&r.url){ls.set("nr-pay",{order:o.id,vid,k,at:Date.now()});location.href=r.url;return}
+    if(r.status==="paid"){ls.set("nr-pay",null);toast("Оплата подтверждена");render();return}
+    if(r.error==="cancelled"||r.error==="existing_invoice"){toast(r.error==="cancelled"?"Заказ отменён. Создайте новый заказ.":"Уже есть счёт. Обратитесь в поддержку.");render();return}
     if(r.error==="already_paid"){toast("Заказ уже оплачен ✅");render();return}
     if(r.error==="not_configured"||r.error==="net"||(r.code===404&&r.error!=="not_found"))toast(S.pay_info?"Онлайн-оплата скоро заработает. Пока — по реквизитам ниже.":"Онлайн-оплата скоро заработает. Мы пришлём, как оплатить.");
     else toast("Не получилось открыть оплату, попробуй ещё раз или выбери другой способ.");
@@ -328,6 +344,7 @@
     if(!pend||pend.order!==m[2]){toast("Спасибо! Проверяем оплату — услуга включится сама.");return}
     toast("Проверяем оплату…");
     for(let i=0;i<6;i++){const r=await payCall({action:"check",order:pend.order,vid:pend.vid,k:pend.k});
+      if(r.status==="cancelled"){ls.set("nr-pay",null);toast("Платёж отменён.");render();return}
       if(r.status==="paid"){ls.set("nr-pay",null);toast("Оплачено ✅ Услуга включилась.");render();return}
       await new Promise(x=>setTimeout(x,5000))}
     toast("Платёж ещё обрабатывается. Услуга включится сама, как только банк подтвердит.");render()})();
