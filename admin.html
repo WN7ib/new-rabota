@@ -302,7 +302,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     <!-- ЗАКАЗЫ -->
     <section id="v-orders" hidden style="flex-direction:column;gap:12px;margin-top:14px">
       <div class="panel" id="income" style="gap:6px"><b>💰 Доход</b><div id="incomeBody" class="help">Считаю…</div></div>
-      <div class="tools"><div class="group" id="ordtabs"><button class="chip" type="button" data-o="new" aria-pressed="true">новые</button><button class="chip" type="button" data-o="invoiced" aria-pressed="false">ждут оплаты</button><button class="chip" type="button" data-o="paid" aria-pressed="false">оплачены</button><button class="chip" type="button" data-o="cancelled" aria-pressed="false">отменены</button></div>
+      <div class="tools"><div class="group" id="ordtabs"><button class="chip" type="button" data-o="new" aria-pressed="true">новые</button><button class="chip" type="button" data-o="invoiced" aria-pressed="false">ждут оплаты</button><button class="chip" type="button" data-o="receipts" aria-pressed="false">Нужен чек</button><button class="chip" type="button" data-o="paid" aria-pressed="false">оплачены</button><button class="chip" type="button" data-o="cancelled" aria-pressed="false">отменены</button></div>
         <div class="group" id="ordkind"><button class="chip" type="button" data-k="all" aria-pressed="true">все</button><button class="chip" type="button" data-k="shift" aria-pressed="false">смены под ключ</button><button class="chip" type="button" data-k="promo" aria-pressed="false">продвижение</button></div><span class="status" id="ordstatus"></span></div>
       <p class="help"><b>Смена под ключ:</b> найди человека → «Кандидат подтвердил» → отправь работодателю, как оплатить комиссию → получи деньги, пробей чек в «Мой налог» → «Оплачено». Каждый день смены — отдельный заказ. Если человек нужен и завтра — «Продлить на завтра». Ставку работнику бизнес платит ему сам, не тебе.<br><b>Продвижение:</b> пришли, как оплатить, получи деньги, нажми «Оплачено» — услуга включится сама.</p>
       <div class="list" id="ordlist"></div>
@@ -589,7 +589,8 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     const rv=await sb.from("reviews").select("id",{count:"exact",head:true}).eq("status","pending");
     const k=rv.error?0:rv.count||0;$("#revBadge").textContent=k;$("#revBadge").hidden=!k;
     const od=await sb.from("orders").select("id",{count:"exact",head:true}).eq("status","new");
-    const n2=od.error?0:od.count||0;$("#ordBadge").textContent=n2;$("#ordBadge").hidden=!n2;
+    const receipts=await sb.from("orders").select("id",{count:"exact",head:true}).eq("status","paid").like("pay_tx","yk:%").is("npd_receipt_url",null);
+    const n2=(od.error?0:od.count||0)+(receipts.count||0);$("#ordBadge").textContent=n2;$("#ordBadge").hidden=!n2;
   }
 
   // жалобы
@@ -814,8 +815,9 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
   async function loadOrders(){
     loadIncome();
     $("#ordstatus").textContent="Загружаю…";
-    let q=sb.from("orders").select("*, vacancies(title,city,contact)").eq("status",otab);
-    if(okind==="shift")q=q.eq("product","shift");else if(okind==="promo")q=q.neq("product","shift");
+    let q=sb.from("orders").select("*, vacancies(title,city,contact)").eq("status",otab==="receipts"?"paid":otab);
+    if(otab==="receipts")q=q.like("pay_tx","yk:%").is("npd_receipt_url",null);
+    if(otab==="receipts")q=q.in("product",["urgent","top7"]);else if(okind==="shift")q=q.eq("product","shift");else if(okind==="promo")q=q.neq("product","shift");
     q=okind==="shift"?q.order("shift_at",{ascending:true}):q.order("created_at",{ascending:false});
     const {data,error}=await q.limit(200);
     const list=$("#ordlist");list.textContent="";
@@ -830,9 +832,29 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       c.append(el("p","desc","Связь: "+(o.contact||v.contact||"—")+(o.paid_at?"\nОплачен: "+new Date(o.paid_at).toLocaleString("ru-RU"):"")));
       const a=el("div","row-actions");const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
       const set=async s=>{const {error}=await sb.from("orders").update({status:s}).eq("id",o.id);toast(error?"Не сохранилось":s==="paid"?"Оплачено — услуга включена":"Сохранено");loadOrders();countBadges()};
-      if(o.status==="new")mk("Отправил, как оплатить","btn-ghost",()=>set("invoiced"));
-      if(o.status!=="paid")mk("✅ Оплачено","ok",()=>set("paid"));
-      if(o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>set("cancelled"));
+      const yoo=String(o.pay_tx||"").startsWith("yk:");
+      if(yoo&&o.status==="paid"){
+        if(o.npd_receipt_url){
+          const receipt=el("a","btn btn-sm btn-ghost","Открыть чек ФНС");
+          receipt.href=o.npd_receipt_url;receipt.target="_blank";receipt.rel="noopener noreferrer";a.append(receipt);
+        }else{
+          const note=el("p","desc","Физлицо · Продвижение вакансии «"+(v.title||"")+"» · "+PROD[o.product]+" · "+rub(o.price)+". Проверь дату и сумму. Выдай чек один раз и передай покупателю по указанному контакту.");
+          c.append(note);
+          const tax=el("a","btn btn-sm btn-ghost","Мой налог");tax.href="https://lknpd.nalog.ru/";tax.target="_blank";tax.rel="noopener noreferrer";a.append(tax);
+          const url=el("input");url.type="url";url.placeholder="Ссылка на чек из «Мой налог»";url.style.cssText="width:100%;min-width:0;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px";a.append(url);
+          mk("Показать чек в кабинете","ok",async()=>{
+            const value=url.value.trim();
+            if(!/^https:\/\/lknpd\.nalog\.ru\/api\/v1\/receipt\/\d{12}\/[a-zA-Z0-9_-]+(?:\/(?:print|pdf))?\/?$/.test(value)){toast("Вставь ссылку на чек с lknpd.nalog.ru");return}
+            if(!confirm("Проверь чек на "+rub(o.price)+" для заказа "+o.id.slice(0,8)+". Показать его владельцу вакансии?"))return;
+            const result=await sb.from("orders").update({npd_receipt_url:value}).eq("id",o.id).eq("status","paid").eq("pay_tx",o.pay_tx).is("npd_receipt_url",null).select("id");
+            if(result.error||!result.data?.length){toast("Не сохранилось. Проверь, не добавлен ли чек ранее.");return}
+            toast("Чек доступен в кабинете");loadOrders();countBadges();
+          });
+        }
+      }
+      if(!yoo&&o.status==="new")mk("Отправил, как оплатить","btn-ghost",()=>set("invoiced"));
+      if(!yoo&&o.status!=="paid")mk("✅ Оплачено","ok",()=>set("paid"));
+      if(!yoo&&o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>set("cancelled"));
       mk("Открыть вакансию","btn-ghost",()=>window.open("vacancy.html?id="+o.vacancy_id,"_blank"));
       c.append(a);list.append(c);
     }
