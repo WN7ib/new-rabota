@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<script>try{var t=localStorage.getItem("nr-theme");if(!t&&/SamsungBrowser/i.test(navigator.userAgent))t="dark";if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<script>try{var wanted=new URLSearchParams(location.search).get("theme");var t=/^(dark|light)$/.test(wanted)?wanted:localStorage.getItem("nr-theme");if(!t&&/SamsungBrowser/i.test(navigator.userAgent))t="dark";if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 <title>Карта Саратова · New.работа</title>
 <meta name="description" content="New.работа — карта Саратова: смены, мероприятия и вакансии для молодёжи от 14 лет, честные отзывы о работодателях, маршрут и помощница Неви.">
 <link rel="canonical" href="https://newrabota.site/karta.html">
@@ -428,8 +428,8 @@ a.btn{text-decoration:none}
       <div class="cta" style="grid-template-columns:1fr 1fr"><button class="btn btn-primary" id="say">🔊 Прочитай вслух</button><button class="btn btn-ghost" id="pr">⭐ Прокачка</button></div>
       ${standalone?"":'<button class="btn btn-ghost" id="inst" style="width:100%;justify-content:center;margin-bottom:6px">📲 Установить New.работа как приложение</button>'+(/Android/.test(navigator.userAgent)?'<a class="btn btn-ghost" href="app.html" style="width:100%;justify-content:center;margin-bottom:6px">⬇ Скачать APK для Android</a>':'')}
       <div class="cta" style="grid-template-columns:1fr">
-        ${/Android/i.test(navigator.userAgent)?'<a class="btn btn-primary" href="intent://open#Intent;scheme=newi;package=app.navi;S.browser_fallback_url=https%3A%2F%2Fnewrabota.site%2Fchat.html;end" style="justify-content:center">Открыть приложение Неви</a>':''}
-        <a class="btn btn-ghost" href="chat.html" style="justify-content:center">Чат Неви на сайте</a>
+        ${/Android/i.test(navigator.userAgent)?'<a class="btn btn-primary" href="intent://open#Intent;scheme=newi;package=app.navi;S.browser_fallback_url=https%3A%2F%2Fnewrabota.site%2F%23newi;end" style="justify-content:center">Открыть приложение Неви</a>':''}
+        <a class="btn btn-ghost" href="./#newi" style="justify-content:center">Чат Неви на сайте</a>
       </div>
       <div class="sec">Спроси Неви</div>
       <div class="klist">${TIPS.map((x,i)=>`<div class="item" data-tip="${i}"><b>${esc(x[0])}</b><span>›</span></div>`).join("")}</div>

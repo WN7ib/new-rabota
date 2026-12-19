@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<script>
+(()=>{const args=new URLSearchParams(location.search);const theme=args.get("theme");
+  if((theme==="dark"||theme==="light") && [...args.keys()].every(key=>key==="theme") && !location.hash) {
+    location.replace("karta.html?theme="+theme);
+  }
+})();
+</script>
 <script src="newnet-theme.js"></script>
 <title>Карта вакансий и смен · New.работа</title>
 <meta name="description" content="Карта вакансий, смен и мероприятий для молодёжи от 14 лет: что есть рядом с тобой, по городам России.">
