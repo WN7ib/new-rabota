@@ -31,13 +31,25 @@
   <div class="hub-logo"><img src="logo.png?v=2" alt=""><h1 style="margin:0">New.работа</h1></div>
   <p class="lead">Работа и подработка для молодёжи 14+. Вакансии проверяет модератор. Саратов и вся Россия, есть удалёнка.</p>
   <div class="hub">
+    <section id="telegram" style="padding:12px;border:1px solid var(--line);border-radius:var(--r)">
+      <a class="main" href="https://t.me/NEWIrabota"><b>Telegram-канал · @NEWIrabota</b><span>Открыть вакансии и смены в Telegram</span></a>
+      <p style="font-size:14px">Если ссылка не открывается, найдите <b style="user-select:all">@NEWIrabota</b> через поиск Telegram.</p>
+      <button type="button" class="btn btn-ghost" id="copy-channel">Скопировать @NEWIrabota</button>
+      <span role="status" id="copy-result"></span>
+    </section>
+    <script>
+    document.getElementById('copy-channel').onclick=async function(){
+      const label=document.getElementById('copy-result');
+      try{await navigator.clipboard.writeText('@NEWIrabota');label.textContent=' Имя канала скопировано'}
+      catch(e){label.textContent=' Выделите @NEWIrabota выше и скопируйте вручную'}
+    };
+    </script>
     <a class="main" href="https://newrabota.site/"><b>🔎 Найти работу</b><span>newrabota.site: поиск по городу и возрасту</span></a>
     <a href="https://newrabota.site/karta.html"><b>📍 Карта работы</b><span>Посмотреть предложения рядом</span></a>
     <a href="https://newrabota.site/events.html"><b>📅 Смены и события</b><span>Найти ближайшие даты</span></a>
     <a href="https://newrabota.site/app.html"><b>📱 Приложение для Android</b><span>Скачать New.работа</span></a>
     <a href="https://newrabota.site/cabinet.html"><b>💼 Разместить вакансию</b><span>Кабинет работодателя</span></a>
     <a href="https://newrabota.site/business.html"><b>⚡ Смена под ключ для бизнеса</b><span>Найдём человека, подтвердим выход, заменим бесплатно. Сейчас в Саратове</span></a>
-    <a href="https://t.me/NEWIrabota" target="_blank" rel="noopener"><b>📢 Telegram-канал @NEWIrabota</b><span>Новые вакансии и смены</span></a>
     <a href="https://vk.com/newirabota" target="_blank" rel="noopener"><b>💬 ВКонтакте</b><span>Сообщество New.работа · @newirabota</span></a>
     <a href="https://t.me/New_Net_rabota_bot" target="_blank" rel="noopener"><b>🤖 Бот @New_Net_rabota_bot</b><span>Пришлёт новые вакансии. Отписаться: /stop</span></a>
     <a href="guide.html"><b>📘 Гид подростку</b><span>Что разрешает закон, документы, как не попасть на обман</span></a>
