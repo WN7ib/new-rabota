@@ -55,7 +55,7 @@ async function myOrder(order: string, vid: string, k: string): Promise<any | nul
   if (!UUID.test(order) || !UUID.test(vid) || typeof k !== "string" || k.length < 32 || k.length > 200) return null;
   const ok = await db("POST", "rpc/nr_key_ok", { vid, k });
   if (ok !== true) return null;
-  const r = await db("GET", `orders?select=id,vacancy_id,product,price,status,pay_tx&id=eq.${order}&vacancy_id=eq.${vid}`);
+  const r = await db("GET", `orders?select=id,vacancy_id,product,price,status,pay_tx,npd_receipt_url&id=eq.${order}&vacancy_id=eq.${vid}`);
   return r?.[0] ?? null;
 }
 
@@ -142,6 +142,7 @@ async function processYoo(o:any, create:boolean, site?:string) {
     const status=p.status==="succeeded"?"paid":"cancelled";
     const rows=await db("PATCH",where+"&status=eq.invoiced&pay_tx=eq."+enc(tx),{status,pay_note:"ЮКасса "+p.status});
     if (!rows?.length) return json({error:"retry"},503);
+    if(status==="paid") await notifyOwner("ЮKassa · "+o.price+" ₽ · "+PROD[o.product]+" · заказ "+o.id.slice(0,8)+". Сформируй чек в «Мой налог» и добавь ссылку в админке → Заказы → Нужен чек.").catch(()=>{});
     return json({status,error:status==="paid"?"already_paid":"cancelled"});
   }
   if (create && p.status==="pending" && p.confirmation?.confirmation_url) {
@@ -184,6 +185,12 @@ Deno.serve(async (req) => {
   const o = await myOrder(String(b.order ?? ""), String(b.vid ?? ""), String(b.k ?? ""));
   if (!o) return json({ error: "not_found" }, 404);
 
+  if (b.action==="receipt") {
+    if(!isYoo(o)||!promo(o)||o.status!=="paid") return json({error:"not_found"},404);
+    const response=json({receipt:o.npd_receipt_url||null});
+    response.headers.set("Cache-Control","private, no-store");
+    return response;
+  }
   if (isYoo(o) || (enabled && promo(o) && !o.pay_tx)) {
     if (!["create","check"].includes(b.action)) return json({error:"action"},400);
     const origin=req.headers.get("origin")||"";
