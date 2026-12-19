@@ -210,6 +210,29 @@
     return true;
   }
 
+  // Keep account keys separate from guest links. Reuse them while this login lasts.
+  const keyRequests=new Map();
+  async function accountKey(session,id){
+    const cacheName="nr-cab-key:"+id;
+    const encoder=new TextEncoder();
+    const key=await crypto.subtle.importKey("raw",await crypto.subtle.digest("SHA-256",encoder.encode(session)),"AES-GCM",false,["encrypt","decrypt"]);
+    const stored=ls.get(cacheName,null);
+    if(stored)try{
+      const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:new Uint8Array(stored.iv),additionalData:encoder.encode(id)},key,new Uint8Array(stored.cipher));
+      return new TextDecoder().decode(plain);
+    }catch{}
+    const {data:k}=await sb.rpc("emp_vacancy_key",{t:session,vid:id});
+    if(!k||T!==session)return null;
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:encoder.encode(id)},key,encoder.encode(k));
+    ls.set(cacheName,{iv:Array.from(iv),cipher:Array.from(new Uint8Array(cipher))});
+    return k;
+  }
+  function currentKey(session,id){
+    const key=session+":"+id;
+    if(!keyRequests.has(key))keyRequests.set(key,accountKey(session,id).finally(()=>keyRequests.delete(key)));
+    return keyRequests.get(key);
+  }
   async function render(){
     cab.textContent="";
     if(!sb){cab.append(el("div","empty","Сайт не подключён к базе."));return}
@@ -218,8 +241,10 @@
     if(logged&&TAB==="shifts")return renderShifts();
     const my=ls.get("nr-my",[]);
     if(logged){ // вакансии аккаунта: ключ управления берём из этого браузера или выпускаем новый
-      const {data:vs}=await sb.rpc("emp_vacancies",{t:T});
-      for(const v of (vs||[])){if(!my.find(x=>x.id===v.id)){const {data:k}=await sb.rpc("emp_vacancy_key",{t:T,vid:v.id});if(k)my.push({id:v.id,k,t:v.title,accountOnly:true})}}
+      const session=T;
+      const {data:vs}=await sb.rpc("emp_vacancies",{t:session});
+      if(session!==T)return;
+      for(const v of (vs||[])){if(!my.find(x=>x.id===v.id)){const k=await currentKey(session,v.id);if(session!==T)return;if(k)my.push({id:v.id,k,t:v.title,accountOnly:true})}}
       const ids=new Set((vs||[]).map(v=>v.id));
       my.sort((a,b)=>(ids.has(b.id)?1:0)-(ids.has(a.id)?1:0));
     }
@@ -230,6 +255,12 @@
       box.textContent="";
       const v=data&&data[0];
       if(error||!v){box.append(el("h3",null,it.t||"Вакансия"),el("p","hint",error?"Кабинет заработает, когда модератор обновит базу (migration-5).":"Вакансия удалена или ссылка неверна."));
+        if(it.accountOnly){
+          box.append(actionButton("Обновить доступ",()=>{
+            if(!confirm("Старая личная ссылка на вакансию перестанет работать. Обновить доступ?"))return;
+            ls.set("nr-cab-key:"+it.id,null);render();
+          }));continue;
+        }
         const rm=el("button","btn btn-ghost btn-sm","Убрать из списка");rm.type="button";rm.onclick=()=>{ls.set("nr-my",ls.get("nr-my",[]).filter(x=>x.id!==it.id));render()};box.append(rm);continue}
       if(!it.accountOnly&&v.title!==it.t)remember(v.id,it.k,v.title);
       box.append(el("span","st "+v.status,ST[v.status]||v.status),el("h3",null,v.title),el("div","where",[v.company,v.city,v.remote?"удалённо":null,v.pay].filter(Boolean).join(" · ")));
