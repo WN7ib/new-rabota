@@ -1,6 +1,6 @@
 const server = Deno.env.get("SUPABASE_URL");
 const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-const app = (Deno.env.get("VK_ID_APP_ID") || "").trim();
+const app = (Deno.env.get("VK_ID_APP_ID") ?? "54979492").trim();
 const vk = /^\d{4,15}$/.test(app) ? app : "";
 const sites = ["https://newrabota.site","https://new-rabota.ru","https://www.new-rabota.ru"];
 const enc = new TextEncoder();
@@ -49,10 +49,10 @@ Deno.serve(async req=>{
   }
   if(op==="methods")return send({...await rpc("methods"),vkApp:vk});
   if(op==="vk"||op==="vklink"){
-    if(!vk||!sites.includes(origin)||!b.code||!b.device_id||!/^[A-Za-z0-9_-]{64}$/.test(b.verifier)||!/^[A-Za-z0-9_-]{48}$/.test(b.state))return fail("vk");
+    if(!vk||!sites.slice(0,2).includes(origin)||!b.code||!b.device_id||!/^[A-Za-z0-9_-]{64}$/.test(b.verifier)||!/^[A-Za-z0-9_-]{48}$/.test(b.state))return fail("vk");
     subj=await digest("vk:"+ip);
     if(!(await rpc("guard")).ok)return fail("limit");
-    const r=await fetch("https://id.vk.com/oauth2/auth",{method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),
+    const r=await fetch("https://id.vk.ru/oauth2/auth",{method:"POST",redirect:"error",signal:AbortSignal.timeout(12000),
       body:new URLSearchParams({grant_type:"authorization_code",client_id:vk,redirect_uri:origin+"/cabinet.html",
       code:b.code,device_id:b.device_id,code_verifier:b.verifier,state:b.state})});
     if(!r.ok)return fail("vk");
