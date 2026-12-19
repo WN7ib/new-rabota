@@ -26,6 +26,16 @@
 .st.new{background:var(--mark);color:var(--mark-ink)}.st.accepted{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--good)}
 .sgn{margin:8px 0 0;padding-left:18px}.sgn li{margin:4px 0}
 .badge{display:inline-block;min-width:18px;padding:0 6px;border-radius:999px;background:var(--danger);color:#fff;font-size:12px;margin-left:4px}
+
+.nr-access,.nr-pass:not([hidden]),.nr-auth{display:grid;gap:12px;min-width:0}
+.nr-access,.nr-auth{width:100%;max-width:460px;margin-top:12px}
+.nr-auth .nr-access{margin-top:0}
+.nr-access button,.nr-auth button{justify-content:center;min-height:46px}
+.nr-pass label{font-weight:600;font-size:14px}
+.nr-pass input{display:block;font-weight:400;font-size:16px;width:100%;margin-top:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px}
+.nr-pass .hint{margin:0;line-height:1.45}
+.nr-pass [role=alert]:empty{display:none}
+.nr-pass [role=alert]{color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
@@ -43,7 +53,7 @@
   <div class="panel" style="margin-top:18px">
     <h2 style="margin-top:0">Открыть вакансию по ссылке</h2>
     <form class="addlink" id="addForm"><input id="addInput" type="text" placeholder="Вставь личную ссылку на вакансию" autocomplete="off"><button class="btn btn-primary" type="submit">Открыть</button></form>
-    <p class="hint">Ссылку потерял? Войди через Telegram — все вакансии, привязанные к аккаунту, будут здесь. Или напиши нам через «О проекте».</p>
+    <p class="hint">Ссылку потерял? Войди в кабинет — все вакансии, привязанные к аккаунту, будут здесь. Или напиши нам через «О проекте».</p>
   </div>
   <p style="margin-top:20px"><a class="btn btn-mark" href="./#add">＋ Разместить ещё вакансию</a></p>
 </main>
@@ -86,18 +96,116 @@
         toast("Вошёл ✅");render();return}}
     btn.disabled=false;btn.textContent="Войти через Telegram";hint.remove();toast("Время вышло, попробуй ещё раз");
   }
+
+  const messages={input:"Введи почту, номер с кодом страны или логин от 4 букв. Пароль от 12 символов.",invalid:"Проверь логин и пароль.",used:"Логин уже занят или этот способ входа уже подключён.",limit:"Слишком много попыток. Повтори через 15 минут.",session:"Войди в кабинет заново.",vk:"Вход через VK ID не завершён."};
+  const unavailable="Не удалось подключиться. Попробуй ещё раз.";
+  async function access(body){
+    try{
+      const cfg=window.NR_CONFIG;
+      const res=await fetch(cfg.supabaseUrl+"/functions/v1/employer-access",{method:"POST",headers:{"Content-Type":"application/json",apikey:cfg.supabaseKey},body:JSON.stringify(body),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(20000)});
+      if(res.ok)return await res.json();
+    }catch{}
+    return {error:"unavailable"};
+  }
+  function actionButton(label,fn,primary=false){
+    const b=el("button","btn "+(primary?"btn-primary":"btn-ghost"),label);
+    b.type="button";b.onclick=fn;return b;
+  }
+  function acceptAccess(r,session){
+    if(session!==T||ls.get("nr-emp","")!==T)return false;
+    if(!session&&/^[a-f0-9]{64}$/.test(r.token)){
+      T=r.token;ls.set("nr-emp",T);TAB="vac";toast("Вход выполнен");return true;
+    }
+    if(session&&r.linked){toast("Способ входа добавлен");return true}
+    return false;
+  }
+  function passwordPanel(panel,link){
+    const session=T,area=el("div","nr-access"),f=el("form","nr-pass");
+    const field=(label,type,max)=>{
+      const l=el("label",null,label),i=el("input");
+      i.type=type;i.required=true;i.maxLength=max;i.autocapitalize="none";i.spellcheck=false;
+      l.append(i);f.append(l);return i;
+    };
+    const id=field("Почта, телефон или логин","text",160);
+    id.autocomplete="username";id.placeholder="Например, +7 900 000-00-00";
+    const pw=field("Пароль","password",128);pw.minLength=12;pw.placeholder="От 12 символов";
+    const confirm=field("Повтори пароль","password",128);confirm.autocomplete="new-password";
+    const hint=el("p","hint"),error=el("p","hint");error.setAttribute("role","alert");
+    const submit=actionButton("",null,true);submit.type="submit";
+    const toggle=actionButton("",()=>setMode(!create));
+    let create=link;
+    function setMode(value){
+      create=value;confirm.disabled=!create;confirm.parentElement.hidden=!create;
+      pw.autocomplete=create?"new-password":"current-password";pw.value=confirm.value="";
+      submit.textContent=link?"Сохранить пароль":create?"Создать кабинет":"Войти";
+      toggle.textContent=create?"Уже есть пароль? Войти":"Создать кабинет";
+      error.textContent="";
+      hint.textContent=create?"Почта или номер служат только логином. Кодов и восстановления по ним нет. Сохрани пароль."+(link?" Вакансии останутся в этом кабинете.":" Уже входил через Telegram? Войди через него и выбери «Добавить пароль»."):"Если раньше входил через Telegram, сначала добавь пароль в своём кабинете.";
+    }
+    setMode(link);f.append(hint,error,submit);if(!link)f.append(toggle);
+    f.hidden=true;const open=actionButton(link?"Добавить пароль":"Войти по паролю",()=>{
+      f.hidden=!f.hidden;open.setAttribute("aria-expanded",String(!f.hidden));
+      if(!f.hidden){id.focus()}else{pw.value=confirm.value="";error.textContent=""}
+    },!link);
+    open.setAttribute("aria-expanded","false");
+    f.onsubmit=async e=>{
+      e.preventDefault();if(submit.disabled)return;
+      if(create&&confirm.value!==pw.value){error.textContent="Пароли не совпадают.";return}
+      submit.disabled=toggle.disabled=true;error.textContent="Проверяем…";
+      const r=await access({action:link?"link":create?"register":"login",session,login:id.value,password:pw.value});
+      submit.disabled=toggle.disabled=false;
+      if(acceptAccess(r,session)){pw.value=confirm.value="";render();return}
+      error.textContent=messages[r.error]||unavailable;
+    };
+    area.append(open,f);panel.append(area);
+  }
+  function vkButton(panel,app){
+    if(!app)return;
+    const link=!!T;
+    panel.append(actionButton(link?"Привязать VK ID":"Войти через VK ID",async()=>{
+      try{
+        const state=rnd(48),verifier=rnd(64);
+        const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
+        const challenge=btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+        sessionStorage.setItem("nr-vk-flow",JSON.stringify({state,verifier,link,account:ME?.id,at:Date.now()}));
+        location.assign("https://id.vk.com/authorize?"+new URLSearchParams({response_type:"code",client_id:app,redirect_uri:location.origin+"/cabinet.html",state,code_challenge:challenge,code_challenge_method:"S256"}));
+      }catch{toast(messages.vk)}
+    }));
+  }
+  async function finishVK(){
+    const q=new URLSearchParams(location.search);
+    if(!q.has("state")||(!q.has("code")&&!q.has("error")))return;
+    history.replaceState(null,"",location.pathname);
+    try{
+      const flow=JSON.parse(sessionStorage.getItem("nr-vk-flow")||"null");
+      sessionStorage.removeItem("nr-vk-flow");
+      if(!flow||flow.state!==q.get("state")||Date.now()-flow.at>600000||flow.link!==!!T||!q.get("code"))throw Error();
+      if(T){const {data}=await sb.rpc("emp_me",{t:T});if(!data?.[0]?.id||data[0].id!==flow.account)throw Error()}
+      const session=T,r=await access({action:T?"vklink":"vk",session,code:q.get("code"),device_id:q.get("device_id"),state:flow.state,verifier:flow.verifier});
+      if(!acceptAccess(r,session))toast(messages[r.error]||messages.vk);
+    }catch{toast(messages.vk)}
+  }
   async function account(){
     acc.textContent="";
     if(T){const {data}=await sb.rpc("emp_me",{t:T});ME=data&&data[0];if(!ME){T="";ls.set("nr-emp","")}}
     if(!T){
-      const p=el("div","panel");p.append(el("h2",null,"Войти в кабинет"),el("p","hint","Через Telegram, без пароля: все вакансии, анкеты и смены — с любого устройства, а уведомления об откликах и отменах придут в бот."));
-      const b=el("button","btn btn-primary","Войти через Telegram");b.type="button";b.onclick=()=>login(b);p.append(b);
+      const p=el("div","panel");p.append(el("h2",null,"Войти в кабинет"),el("p","hint","Вход по почте, телефону или логину с паролем. Для уведомлений в боте используй Telegram."));
+      const methods=el("div","nr-auth");p.append(methods);passwordPanel(methods,false);
+      const b=actionButton("Войти через Telegram",()=>login(b));methods.append(b);
+      access({action:"config"}).then(r=>vkButton(methods,r.vk));
       p.append(el("p","hint","Без входа здесь видны вакансии, размещённые с этого телефона или по личной ссылке."));acc.append(p);tabsEl.hidden=true;return false}
     const box=el("div","panel me");const l=el("div");l.append(el("b",null,"👋 "+(ME.name||"Работодатель")+(ME.username?" (@"+ME.username+")":"")));
     const ci=document.createElement("input");ci.type="text";ci.maxLength=60;ci.placeholder="Название компании";ci.value=ME.company||"";ci.style.marginTop="6px";
     ci.onchange=()=>sb.rpc("emp_set_company",{t:T,p_company:ci.value}).then(()=>toast("Сохранено"));l.append(document.createElement("br"),ci);
     const out=el("button","btn btn-ghost btn-sm","Выйти");out.type="button";out.onclick=async()=>{await sb.rpc("emp_logout",{t:T});T="";ls.set("nr-emp","");render()};
     box.append(l,out);acc.append(box);tabsEl.hidden=false;
+    const methods=el("div","nr-auth");box.append(methods);
+    access({action:"methods",session:T}).then(r=>{
+      if(r.error){methods.append(el("p","hint","Не удалось загрузить способы входа. Обнови страницу."));return}
+      if(r.password)methods.append(el("p","hint","Вход по паролю подключён."));
+      else passwordPanel(methods,true);
+      if(!r.vk)vkButton(methods,r.vkApp);
+    });
     tabsEl.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===TAB)));
     return true;
   }
@@ -108,14 +216,13 @@
     const logged=await account();
     if(logged&&TAB==="apps")return renderApps();
     if(logged&&TAB==="shifts")return renderShifts();
+    const my=ls.get("nr-my",[]);
     if(logged){ // вакансии аккаунта: ключ управления берём из этого браузера или выпускаем новый
       const {data:vs}=await sb.rpc("emp_vacancies",{t:T});
-      const my=ls.get("nr-my",[]);
-      for(const v of (vs||[])){if(!my.find(x=>x.id===v.id)){const {data:k}=await sb.rpc("emp_vacancy_key",{t:T,vid:v.id});if(k)remember(v.id,k,v.title)}}
+      for(const v of (vs||[])){if(!my.find(x=>x.id===v.id)){const {data:k}=await sb.rpc("emp_vacancy_key",{t:T,vid:v.id});if(k)my.push({id:v.id,k,t:v.title,accountOnly:true})}}
       const ids=new Set((vs||[]).map(v=>v.id));
-      ls.set("nr-my",ls.get("nr-my",[]).sort((a,b)=>(ids.has(b.id)?1:0)-(ids.has(a.id)?1:0)));
+      my.sort((a,b)=>(ids.has(b.id)?1:0)-(ids.has(a.id)?1:0));
     }
-    const my=ls.get("nr-my",[]);
     if(!my.length){const e=el("div","empty");e.append(el("h3",null,"Пока пусто"),el("p",null,"Разместишь вакансию — она появится здесь. Или вставь личную ссылку ниже."));cab.append(e);return}
     for(const it of my){
       const box=el("article","vac");cab.append(box);box.append(el("p","hint","Загружаю «"+(it.t||"вакансию")+"»…"));
@@ -124,7 +231,7 @@
       const v=data&&data[0];
       if(error||!v){box.append(el("h3",null,it.t||"Вакансия"),el("p","hint",error?"Кабинет заработает, когда модератор обновит базу (migration-5).":"Вакансия удалена или ссылка неверна."));
         const rm=el("button","btn btn-ghost btn-sm","Убрать из списка");rm.type="button";rm.onclick=()=>{ls.set("nr-my",ls.get("nr-my",[]).filter(x=>x.id!==it.id));render()};box.append(rm);continue}
-      if(v.title!==it.t)remember(v.id,it.k,v.title);
+      if(!it.accountOnly&&v.title!==it.t)remember(v.id,it.k,v.title);
       box.append(el("span","st "+v.status,ST[v.status]||v.status),el("h3",null,v.title),el("div","where",[v.company,v.city,v.remote?"удалённо":null,v.pay].filter(Boolean).join(" · ")));
       const n=el("div","nums");
       const cell=(b,s)=>{const d=el("div");d.append(el("b",null,b),document.createTextNode(s));n.append(d)};
@@ -390,7 +497,7 @@
       sh.remove();toast("Сохранено. Вакансия снова на проверке");render()});
     sh.append(f);document.body.append(sh);sh.addEventListener("click",e=>{if(e.target===sh)sh.remove()});
   }
-  NR.settings().then(s=>{S=s||{}}).finally(render);
+  finishVK().then(()=>NR.settings()).then(s=>{S=s||{}}).finally(render);
 })();
 </script>
 </body>
