@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <script>try{var t=localStorage.getItem("nr-theme");if(!t&&/SamsungBrowser/i.test(navigator.userAgent))t="dark";if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
+<meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
 <title>Кабинет работодателя · New.работа</title>
 <meta name="theme-color" content="#2F86F5">
@@ -160,7 +161,7 @@
     area.append(open,f);panel.append(area);
   }
   function vkButton(panel,app){
-    if(!app)return;
+    if(!app || !["https://newrabota.site","https://new-rabota.ru"].includes(location.origin))return;
     const link=!!T;
     panel.append(actionButton(link?"Привязать VK ID":"Войти через VK ID",async()=>{
       try{
@@ -168,7 +169,7 @@
         const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
         const challenge=btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
         sessionStorage.setItem("nr-vk-flow",JSON.stringify({state,verifier,link,account:ME?.id,at:Date.now()}));
-        location.assign("https://id.vk.com/authorize?"+new URLSearchParams({response_type:"code",client_id:app,redirect_uri:location.origin+"/cabinet.html",state,code_challenge:challenge,code_challenge_method:"S256"}));
+        location.assign("https://id.vk.ru/authorize?"+new URLSearchParams({response_type:"code",client_id:app,redirect_uri:location.origin+"/cabinet.html",state,code_challenge:challenge,code_challenge_method:"S256"}));
       }catch{toast(messages.vk)}
     }));
   }
@@ -205,6 +206,7 @@
       if(r.password)methods.append(el("p","hint","Вход по паролю подключён."));
       else passwordPanel(methods,true);
       if(!r.vk)vkButton(methods,r.vkApp);
+      else methods.append(el("p","hint","VK ID привязан к этому кабинету."));
     });
     tabsEl.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.t===TAB)));
     return true;
