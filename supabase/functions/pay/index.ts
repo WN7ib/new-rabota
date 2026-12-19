@@ -1,6 +1,4 @@
-// Оплата продвижения вакансий через Platega (СБП и карта). Работает на сервере Supabase (Edge Function `pay`).
-// Ключи Platega только в секретах Supabase: PLATEGA_MERCHANT_ID, PLATEGA_SECRET (кладёт мессенджер Newi по команде
-// «/platega ID СЕКРЕТ» в личном боте). В коде и на сайте ключей нет.
+// Оплата продвижения. Серверные секреты задаются в Supabase.
 //
 // Запросы:
 //  • с сайта (кабинет): POST {action:"create", order, vid, k, method:"sbp"|"card"} → {url} — ссылка на страницу оплаты Platega;
@@ -32,7 +30,7 @@ async function db(method: string, path: string, body?: unknown): Promise<any> {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const t = await r.text();
-  if (!r.ok) { console.error("db", method, path, r.status, t.slice(0, 300)); return null; }
+  if (!r.ok) { console.error("db", method, r.status); return null; }
   try { return t ? JSON.parse(t) : null; } catch { return null; }
 }
 const enc = encodeURIComponent;
@@ -97,22 +95,88 @@ async function sync(o: any): Promise<string> {
   return o.status;
 }
 
+
+// ЮКасса. Включение только после проверки договора и настройки уведомлений.
+// Секреты доступны только серверу. Старые счета остаются у прежнего провайдера.
+const shop = "1570229";
+const secret = Deno.env.get("YOOKASSA_LIVE_KEY_1570229")?.trim();
+const enabled = !!secret?.startsWith("live_") && Deno.env.get("YOOKASSA_DISABLED") !== "yes";
+const promo = (o:any) => ["top7","urgent"].includes(o.product);
+const isYoo = (o:any) => String(o.pay_tx).startsWith("yk:");
+async function yoo(id:string, order?:any, site="https://newrabota.site") {
+  if (!shop || !secret || !secret.startsWith("live_")) throw Error("configuration");
+  const headers:Record<string,string> = {Authorization:"Basic "+btoa(shop+":"+secret),"Content-Type":"application/json"};
+  if (order) headers["Idempotence-Key"] = "promo-"+order.id;
+  const r = await fetch("https://api.yookassa.ru/v3/payments"+(order?"":"/"+id), {
+    method:order?"POST":"GET", headers, redirect:"error", signal:AbortSignal.timeout(12000),
+    body:order?JSON.stringify({
+      amount:{value:order.price.toFixed(2),currency:"RUB"}, capture:true,
+      description:"New.работа — продвижение вакансии, "+PROD[order.product],
+      confirmation:{type:"redirect",return_url:site+"/cabinet.html#paid="+order.id},
+      metadata:{order:order.id,vid:order.vacancy_id,product:order.product}
+    }):undefined
+  });
+  if (!r.ok) throw Error("provider");
+  return await r.json();
+}
+async function processYoo(o:any, create:boolean, site?:string) {
+  if (!promo(o) || !Number.isSafeInteger(o.price) || o.price<=0) return json({error:"invalid_order"},409);
+  if (o.status==="paid" || o.status==="cancelled") return json({status:o.status,error:o.status==="paid"?"already_paid":"cancelled"});
+  const fresh = !o.pay_tx && o.status==="new";
+  if (fresh && !create) return json({status:o.status});
+  const id = fresh?"":String(o.pay_tx).slice(3);
+  if (!fresh && (!isYoo(o)||!UUID.test(id)||o.status!=="invoiced")) return json({error:"conflict"},409);
+  if (!shop || !secret?.startsWith("live_")) return json({error:"not_configured"},503);
+  const p = await yoo(id,fresh?o:undefined,site);
+  if (typeof p.id!=="string" || !UUID.test(p.id) || (!fresh && p.id!==id) || p.test!==false ||
+      String(p.recipient?.account_id)!==shop || p.metadata?.order!==o.id ||
+      p.metadata?.vid!==o.vacancy_id || p.metadata?.product!==o.product ||
+      p.amount?.currency!=="RUB" || p.amount?.value!==o.price.toFixed(2)) return json({error:"mismatch"},502);
+  const tx="yk:"+p.id;
+  const where="orders?id=eq."+o.id+"&vacancy_id=eq."+o.vacancy_id+"&price=eq."+o.price+"&product=eq."+o.product;
+  if (fresh) {
+    const rows=await db("PATCH",where+"&status=eq.new&pay_tx=is.null",{pay_tx:tx,status:"invoiced",pay_note:"ЮКасса"});
+    if (!rows?.length) return json({error:"retry"},409);
+  }
+  if ((p.status==="succeeded" && p.paid===true) || p.status==="canceled") {
+    const status=p.status==="succeeded"?"paid":"cancelled";
+    const rows=await db("PATCH",where+"&status=eq.invoiced&pay_tx=eq."+enc(tx),{status,pay_note:"ЮКасса "+p.status});
+    if (!rows?.length) return json({error:"retry"},503);
+    return json({status,error:status==="paid"?"already_paid":"cancelled"});
+  }
+  if (create && p.status==="pending" && p.confirmation?.confirmation_url) {
+    const u=new URL(p.confirmation.confirmation_url);
+    if (u.protocol==="https:" && /(^|\.)(yookassa\.ru|yoomoney\.ru)$/.test(u.hostname)) return json({url:u.href});
+  }
+  return json({status:"invoiced"});
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  if (!MID || !SECRET) return json({ error: "not_configured" }, 503);
+  try {
   let b: any = {};
   try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
 
+  if (!b || typeof b!=="object") return json({error:"bad_json"},400);
+  if (b.action==="options") return json({yookassa:enabled && !!shop && !!secret?.startsWith("live_")});
+  if (b.type==="notification" && ["payment.succeeded","payment.canceled"].includes(b.event)) {
+    if (typeof b.object?.id!=="string" || !UUID.test(b.object.id)) return json({error:"invalid"},400);
+    const rows=await db("GET","orders?select=id,vacancy_id,product,price,status,pay_tx&pay_tx=eq."+enc("yk:"+b.object.id));
+    if (!rows) return json({error:"retry"},503);
+    if (!rows.length) return json({ok:true});
+    const result=await processYoo(rows[0],false);
+    return result.ok?json({ok:true}):result;
+  }
   // ───── уведомление от Platega
   const hm = req.headers.get("x-merchantid"), hs = req.headers.get("x-secret");
   if (hm !== null || hs !== null || (b.id && b.status && !b.action)) {
     // заголовки есть, но чужие — отказ; без заголовков тоже не страшно: статус всё равно перепроверяю у Platega
     if ((hm !== null || hs !== null) && (!same(hm ?? "", MID) || !same(hs ?? "", SECRET))) return json({ error: "auth" }, 401);
     const tx = String(b.id ?? b.transactionId ?? "");
-    if (!tx) return new Response("ok", { headers: CORS });
+    if (!MID || !SECRET || !tx || tx.startsWith("yk:")) return new Response("ok", { headers: CORS });
     const o = (await db("GET", `orders?select=id,vacancy_id,product,price,status,pay_tx&pay_tx=eq.${enc(tx)}`))?.[0];
-    if (o) await sync(o);
+    if (o && !isYoo(o)) await sync(o);
     return new Response("ok", { headers: CORS });   // 200 — иначе Platega повторит
   }
 
@@ -120,9 +184,16 @@ Deno.serve(async (req) => {
   const o = await myOrder(String(b.order ?? ""), String(b.vid ?? ""), String(b.k ?? ""));
   if (!o) return json({ error: "not_found" }, 404);
 
+  if (isYoo(o) || (enabled && promo(o) && !o.pay_tx)) {
+    if (!["create","check"].includes(b.action)) return json({error:"action"},400);
+    const origin=req.headers.get("origin")||"";
+    return await processYoo(o,b.action==="create",["https://new-rabota.ru","https://www.new-rabota.ru"].includes(origin)?origin:undefined);
+  }
+  if (b.method==="yookassa" || !MID || !SECRET) return json({error:"not_configured"},503);
   if (b.action === "check") return json({ status: await sync(o) });
 
   if (b.action === "create") {
+    if (o.pay_tx && enabled && promo(o)) return json({error:"existing_invoice"},409);
     if (o.status === "paid") return json({ error: "already_paid" }, 409);
     if (o.status === "cancelled") return json({ error: "cancelled" }, 409);
     if (!(o.price > 0)) return json({ error: "bad_price" }, 400);
@@ -147,4 +218,5 @@ Deno.serve(async (req) => {
     return json({ url });
   }
   return json({ error: "action" }, 400);
+  } catch { return json({error:"unavailable"},503); }
 });
