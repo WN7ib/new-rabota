@@ -191,6 +191,14 @@ Deno.serve(async (req) => {
     response.headers.set("Cache-Control","private, no-store");
     return response;
   }
+  // Never interrupt reconciliation or receipt retrieval after a vacancy closes.
+  if (b.action==="create" && promo(o) && ["new","invoiced"].includes(o.status)) {
+    const rows=await db("GET","vacancies?select=id,status,expires_at&id=eq."+o.vacancy_id);
+    if (!rows) return json({error:"retry"},503);
+    const v=rows[0];
+    if (!v || v.status!=="approved" || (v.expires_at && v.expires_at<new Date().toISOString().slice(0,10)))
+      return json({error:"vacancy_unavailable"},409);
+  }
   if (isYoo(o) || (enabled && promo(o) && !o.pay_tx)) {
     if (!["create","check"].includes(b.action)) return json({error:"action"},400);
     const origin=req.headers.get("origin")||"";
@@ -227,3 +235,4 @@ Deno.serve(async (req) => {
   return json({ error: "action" }, 400);
   } catch { return json({error:"unavailable"},503); }
 });
+
