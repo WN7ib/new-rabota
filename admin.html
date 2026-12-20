@@ -829,6 +829,25 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     }catch{out.textContent="Проверка недоступна. Проверьте вход администратора и настройки оплаты."}
     finally{this.disabled=false}
   };
+  function nrReceiptEmail(value){
+    return typeof value==="string" && value.length<=120 && /^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(value);
+  }
+  function nrReceiptDraft(o,url){
+    const to=(o.contact||"").trim();
+    if(!nrReceiptEmail(to)||!/^https:\/\/lknpd\.nalog\.ru\/api\/v1\/receipt\/\d{12}\/[a-zA-Z0-9_-]+(?:\/(?:print|pdf))?\/?$/.test(url))return null;
+    const number=o.id.slice(0,8);
+    const subject="New.работа · Чек по заказу "+number;
+    const body=["Здравствуйте!","","Спасибо за оплату услуги «"+PROD[o.product]+"».","Заказ "+number+" на сумму "+rub(o.price)+".","","Ваш чек на сайте ФНС",url,"","Команда New.работа"].join("\r\n");
+    return "mailto:"+to+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
+  }
+  function nrMailActions(row,o,url){
+    const href=nrReceiptDraft(o,url);
+    if(!href)return;
+    const link=el("a","btn btn-sm btn-primary","Подготовить письмо с чеком");
+    link.href=href;
+    const note=el("p","hint","Получатель — "+o.contact+". Проверь адрес и нажми «Отправить» в почтовом приложении.");
+    row.append(link,note);
+  }
   async function loadOrders(){
     loadIncome();
     $("#ordstatus").textContent="Загружаю…";
@@ -853,7 +872,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       if(yoo&&o.status==="paid"){
         if(o.npd_receipt_url){
           const receipt=el("a","btn btn-sm btn-ghost","Открыть чек ФНС");
-          receipt.href=o.npd_receipt_url;receipt.target="_blank";receipt.rel="noopener noreferrer";a.append(receipt);
+          receipt.href=o.npd_receipt_url;receipt.target="_blank";receipt.rel="noopener noreferrer";a.append(receipt);nrMailActions(a,o,o.npd_receipt_url);
         }else{
           const service="Продвижение вакансии · "+PROD[o.product]+" · заказ "+o.id.slice(0,8);
           const date=o.paid_at?new Date(o.paid_at).toLocaleString("ru-RU",{timeZone:"Europe/Saratov"}):"уточните в ЮКассе";
@@ -873,7 +892,11 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
             if(!confirm("Проверь чек на "+rub(o.price)+" для заказа "+o.id.slice(0,8)+". Показать его владельцу вакансии?"))return;
             const result=await sb.from("orders").update({npd_receipt_url:value}).eq("id",o.id).eq("status","paid").eq("pay_tx",o.pay_tx).is("npd_receipt_url",null).select("id");
             if(result.error||!result.data?.length){toast("Не сохранилось. Проверь, не добавлен ли чек ранее.");return}
-            toast("Чек доступен в кабинете");loadOrders();countBadges();
+            toast("Чек доступен в кабинете");countBadges();
+            if(nrReceiptDraft(o,value)){
+              a.replaceChildren();nrMailActions(a,o,value);
+              const done=el("button","btn btn-sm btn-ghost","Обновить список");done.type="button";done.onclick=()=>loadOrders();a.append(done);
+            }else loadOrders();
           });
         }
       }
