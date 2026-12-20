@@ -838,13 +838,21 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
           const receipt=el("a","btn btn-sm btn-ghost","Открыть чек ФНС");
           receipt.href=o.npd_receipt_url;receipt.target="_blank";receipt.rel="noopener noreferrer";a.append(receipt);
         }else{
-          const note=el("p","desc","Физлицо · Продвижение вакансии «"+(v.title||"")+"» · "+PROD[o.product]+" · "+rub(o.price)+". Проверь дату и сумму. Выдай чек один раз и передай покупателю по указанному контакту.");
+          const service="Продвижение вакансии · "+PROD[o.product]+" · заказ "+o.id.slice(0,8);
+          const date=o.paid_at?new Date(o.paid_at).toLocaleString("ru-RU",{timeZone:"Europe/Saratov"}):"уточните в ЮКассе";
+          const note=el("p","desc","Для «Моего налога» · "+service+" · "+rub(o.price)+" до вычета комиссии. Подтверждение в системе (Саратов) — "+date+". Сверьте дату расчёта и тип покупателя. Проверьте, нет ли уже чека. После выдачи передайте чек покупателю.");
           c.append(note);
+          function copyField(label,text){
+            mk(label,"btn-ghost",async()=>{try{await navigator.clipboard.writeText(text);toast("Скопировано")}catch{window.prompt("Скопируйте значение",text)}});
+          }
+          copyField("Копировать услугу",service);
+          copyField("Копировать сумму · "+rub(o.price),String(o.price));
           const tax=el("a","btn btn-sm btn-ghost","Мой налог");tax.href="https://lknpd.nalog.ru/";tax.target="_blank";tax.rel="noopener noreferrer";a.append(tax);
           const url=el("input");url.type="url";url.placeholder="Ссылка на чек из «Мой налог»";url.style.cssText="width:100%;min-width:0;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px";a.append(url);
           mk("Показать чек в кабинете","ok",async()=>{
             const value=url.value.trim();
             if(!/^https:\/\/lknpd\.nalog\.ru\/api\/v1\/receipt\/\d{12}\/[a-zA-Z0-9_-]+(?:\/(?:print|pdf))?\/?$/.test(value)){toast("Вставь ссылку на чек с lknpd.nalog.ru");return}
+            if(value.split("/")[6]!=="645122940203"){toast("ИНН в ссылке не совпадает с реквизитами исполнителя. Проверьте чек.");return}
             if(!confirm("Проверь чек на "+rub(o.price)+" для заказа "+o.id.slice(0,8)+". Показать его владельцу вакансии?"))return;
             const result=await sb.from("orders").update({npd_receipt_url:value}).eq("id",o.id).eq("status","paid").eq("pay_tx",o.pay_tx).is("npd_receipt_url",null).select("id");
             if(result.error||!result.data?.length){toast("Не сохранилось. Проверь, не добавлен ли чек ранее.");return}
