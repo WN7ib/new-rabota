@@ -119,7 +119,7 @@ async function yoo(id:string, order?:any, site="https://newrabota.site") {
   if (!r.ok) throw Error("provider");
   return await r.json();
 }
-async function processYoo(o:any, create:boolean, site?:string) {
+async function processYoo(o:any, create:boolean, site?:string, io={yoo,db,notifyOwner}) {
   if (!promo(o) || !Number.isSafeInteger(o.price) || o.price<=0) return json({error:"invalid_order"},409);
   if (o.status==="paid" || o.status==="cancelled") return json({status:o.status,error:o.status==="paid"?"already_paid":"cancelled"});
   const fresh = !o.pay_tx && o.status==="new";
@@ -127,7 +127,7 @@ async function processYoo(o:any, create:boolean, site?:string) {
   const id = fresh?"":String(o.pay_tx).slice(3);
   if (!fresh && (!isYoo(o)||!UUID.test(id)||o.status!=="invoiced")) return json({error:"conflict"},409);
   if (!shop || !secret?.startsWith("live_")) return json({error:"not_configured"},503);
-  const p = await yoo(id,fresh?o:undefined,site);
+  const p = await io.yoo(id,fresh?o:undefined,site);
   if (typeof p.id!=="string" || !UUID.test(p.id) || (!fresh && p.id!==id) || p.test!==false ||
       String(p.recipient?.account_id)!==shop || p.metadata?.order!==o.id ||
       p.metadata?.vid!==o.vacancy_id || p.metadata?.product!==o.product ||
@@ -135,14 +135,14 @@ async function processYoo(o:any, create:boolean, site?:string) {
   const tx="yk:"+p.id;
   const where="orders?id=eq."+o.id+"&vacancy_id=eq."+o.vacancy_id+"&price=eq."+o.price+"&product=eq."+o.product;
   if (fresh) {
-    const rows=await db("PATCH",where+"&status=eq.new&pay_tx=is.null",{pay_tx:tx,status:"invoiced",pay_note:"ЮКасса"});
+    const rows=await io.db("PATCH",where+"&status=eq.new&pay_tx=is.null",{pay_tx:tx,status:"invoiced",pay_note:"ЮКасса"});
     if (!rows?.length) return json({error:"retry"},409);
   }
   if ((p.status==="succeeded" && p.paid===true) || p.status==="canceled") {
     const status=p.status==="succeeded"?"paid":"cancelled";
-    const rows=await db("PATCH",where+"&status=eq.invoiced&pay_tx=eq."+enc(tx),{status,pay_note:"ЮКасса "+p.status});
+    const rows=await io.db("PATCH",where+"&status=eq.invoiced&pay_tx=eq."+enc(tx),{status,pay_note:"ЮКасса "+p.status});
     if (!rows?.length) return json({error:"retry"},503);
-    if(status==="paid") await notifyOwner("ЮKassa · "+o.price+" ₽ · "+PROD[o.product]+" · заказ "+o.id.slice(0,8)+". Сформируй чек в «Мой налог» и добавь ссылку в админке → Заказы → Нужен чек.").catch(()=>{});
+    if(status==="paid") await io.notifyOwner("ЮKassa · "+o.price+" ₽ · "+PROD[o.product]+" · заказ "+o.id.slice(0,8)+". Сформируй чек в «Мой налог» и добавь ссылку в админке → Заказы → Нужен чек.").catch(()=>{});
     return json({status,error:status==="paid"?"already_paid":"cancelled"});
   }
   if (create && p.status==="pending" && p.confirmation?.confirmation_url) {
@@ -150,6 +150,46 @@ async function processYoo(o:any, create:boolean, site?:string) {
     if (u.protocol==="https:" && /(^|\.)(yookassa\.ru|yoomoney\.ru)$/.test(u.hostname)) return json({url:u.href});
   }
   return json({status:"invoiced"});
+}
+
+async function adminDiagnostic(req:Request) {
+  const auth=req.headers.get("authorization")||"";
+  if (!/^Bearer [^ ]+$/i.test(auth)) return json({error:"login"},401);
+  const profile=await fetch(SB+"/auth/v1/user",{headers:{apikey:KEY,Authorization:auth},redirect:"error",signal:AbortSignal.timeout(6000)});
+  if(!profile.ok) return json({error:"login"},401);
+  const uid=(await profile.json()).id;
+  if(!UUID.test(uid||"") || !(await db("GET","admins?select=user_id&user_id=eq."+uid))?.some((a:any)=>a.user_id===uid))
+    return json({error:"admin"},403);
+  if(!enabled) return json({error:"disabled"},503);
+  // No financial writes. Only the read-only account endpoint contacts the provider.
+  let provider="unreachable";
+  try {
+    const response=await fetch("https://api.yookassa.ru/v3/me",{method:"GET",headers:{Authorization:"Basic "+btoa(shop+":"+secret)},redirect:"error",signal:AbortSignal.timeout(7000)});
+    if(response.ok){
+      const info=await response.json();
+      provider=String(info.account_id)===shop && info.test===false && info.status==="enabled"?"ready":"check";
+    }else provider=[401,403].includes(response.status)?"auth":"unreachable";
+  }catch{}
+  const passed:string[]=[];
+  for(const product of ["top7","urgent"]){
+    const o:any={id:crypto.randomUUID(),vacancy_id:crypto.randomUUID(),price:100,product,status:"new"};
+    const p:any={id:crypto.randomUUID(),test:false,status:"pending",paid:false,recipient:{account_id:shop},
+      amount:{currency:"RUB",value:"100.00"},metadata:{order:o.id,vid:o.vacancy_id,product},
+      confirmation:{confirmation_url:"https://yookassa.ru/mock"}};
+    let writes=0,notifications=0;
+    const mock={yoo:async()=>p,db:async(method:string,_path:string,body?:unknown)=>{
+      if(method!=="PATCH") throw Error("unexpected operation");
+      writes++;Object.assign(o,body);return [o];
+    },notifyOwner:async()=>{notifications++}};
+    const run=async(create=false)=>await (await processYoo(o,create,undefined,mock)).json();
+    if(!(await run(true)).url||o.status!=="invoiced")continue;
+    p.status="succeeded";p.paid=true;p.amount.value="1.00";
+    if((await run()).error!=="mismatch")continue;
+    p.amount.value="100.00";
+    if((await run()).status!=="paid"||(await run()).error!=="already_paid")continue;
+    if(writes===2&&notifications===1)passed.push(product);
+  }
+  return json({provider,passed});
 }
 
 Deno.serve(async (req) => {
@@ -160,6 +200,7 @@ Deno.serve(async (req) => {
   try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
 
   if (!b || typeof b!=="object") return json({error:"bad_json"},400);
+  if (b.action==="admin_diagnostic") return await adminDiagnostic(req);
   if (b.action==="options") return json({yookassa:enabled && !!shop && !!secret?.startsWith("live_")});
   if (b.type==="notification" && ["payment.succeeded","payment.canceled"].includes(b.event)) {
     if (typeof b.object?.id!=="string" || !UUID.test(b.object.id)) return json({error:"invalid"},400);
