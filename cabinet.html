@@ -506,6 +506,9 @@
       if(r.status==="paid"){ls.set("nr-pay",null);toast("Оплачено ✅ Услуга включилась.");render();return}
       await new Promise(x=>setTimeout(x,5000))}
     toast("Платёж ещё обрабатывается. Услуга включится сама, как только банк подтвердит.");render()})();
+  function nrReceiptEmail(value){
+    return typeof value==="string" && value.length<=120 && /^[a-z0-9_+-]+(?:\.[a-z0-9_+-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(value);
+  }
   function promote(v,k){
     const sh=el("div","sheet"),f=el("form","form");f.noValidate=true;
     f.append(el("h2",null,"Продвинуть «"+v.title+"»"),el("p","hint full","«В топ» и «Срочно» можно оплатить картой или по СБП как физическое лицо. Для остальных услуг свяжись с поддержкой."));
@@ -519,7 +522,17 @@
     person.append(accept,el("span",null,"Оплачиваю как физическое лицо и принимаю условия продвижения"));
     f.append(person);
 
-    const d=el("div","field full");const ci=document.createElement("input");ci.maxLength=120;ci.placeholder="@telegram, телефон или почта";ci.value=v.contact||"";d.append(el("label",null,"Контакт для чека и связи"),ci);f.append(d);
+    const d=el("div","field full");const ci=document.createElement("input");ci.maxLength=120;ci.placeholder="@telegram или телефон";ci.value=v.contact||"";
+    const email=el("input");email.type="email";email.autocomplete="email";email.maxLength=120;email.placeholder="name@example.ru";
+    email.style.cssText="font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;width:100%;min-width:0";
+    const choice=el("select");choice.setAttribute("aria-label","Куда отправить чек");
+    choice.append(new Option("На электронную почту","mail"),new Option("По телефону или в Telegram","other"));
+    if(!nrReceiptEmail(ci.value.trim()))choice.value="other";
+    else ci.value="";
+    const changeContact=()=>{const mail=choice.value==="mail";email.hidden=!mail;ci.hidden=mail;ci.style.display=mail?"none":"block";email.style.display=mail?"block":"none"};
+    choice.onchange=changeContact;changeContact();
+    email.setAttribute("aria-label","Email для чека");ci.setAttribute("aria-label","Контакт для чека");
+    d.append(el("label",null,"Куда отправить чек"),choice,email,ci);f.append(d);
     const err=el("p","err");err.hidden=true;f.append(err);
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();const s=el("button","btn btn-primary","Заказать");s.type="submit";row.append(c,s);f.append(row);
     const direct=()=>["top7","urgent"].includes(pick);
@@ -527,8 +540,9 @@
     list.addEventListener("change",refreshPay);refreshPay();
     f.addEventListener("submit",async e=>{e.preventDefault();
       if(direct()&&!accept.checked){err.textContent="Подтверди оплату от физического лица и условия.";err.hidden=false;return}
-      if(ci.value.trim().length<3){err.textContent="Укажи контакт.";err.hidden=false;return}
-      s.disabled=true;list.querySelectorAll("input").forEach(r=>r.disabled=true);const {data,error}=await sb.rpc("order_create",{vid:v.id,k,p_product:pick,p_contact:ci.value.trim()});s.disabled=false;list.querySelectorAll("input").forEach(r=>r.disabled=false);
+      if(choice.value==="mail"&&!nrReceiptEmail(email.value.trim())){err.textContent="Проверь адрес почты для чека.";err.hidden=false;email.focus();return}
+      if(choice.value==="other"&&ci.value.trim().length<3){err.textContent="Укажи контакт.";err.hidden=false;return}
+      s.disabled=true;list.querySelectorAll("input").forEach(r=>r.disabled=true);const {data,error}=await sb.rpc("order_create",{vid:v.id,k,p_product:pick,p_contact:choice.value==="mail"?email.value.trim():ci.value.trim()});s.disabled=false;list.querySelectorAll("input").forEach(r=>r.disabled=false);
       if(error){err.textContent=/too many/.test(error.message)?"У этой вакансии уже есть неоплаченные заказы.":/function|schema/.test(error.message)?"Заказы скоро заработают — модератор обновляет сайт.":"Не получилось, попробуй ещё раз.";err.hidden=false;return}
       if(!data?.[0]?.id){err.hidden=false;err.textContent="Проверь список заказов перед повторной попыткой.";return}
       if(direct()){
