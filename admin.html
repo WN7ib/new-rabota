@@ -840,16 +840,29 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     const body=["Здравствуйте!","","Спасибо за оплату услуги «"+PROD[o.product]+"».","Заказ "+number+" на сумму "+rub(o.price)+".","","Ваш чек на сайте ФНС",url,"","Команда New.работа"].join("\r\n");
     return "mailto:"+to+"?subject="+encodeURIComponent(subject)+"&body="+encodeURIComponent(body);
   }
+  let nrCopyAddress="";
   function nrMailActions(row,o,url){
     const href=nrReceiptDraft(o,url);
-    if(!href)return;
-    const link=el("a","btn btn-sm btn-primary","Подготовить письмо с чеком");
-    link.href=href;
-    const note=el("p","hint","Получатель — "+o.contact+". Проверь адрес и нажми «Отправить» в почтовом приложении.");
-    row.append(link,note);
+    const own=nrCopyAddress&&nrReceiptDraft({...o,contact:nrCopyAddress},url);
+    const copy=own&&nrCopyAddress.toLowerCase()!==(o.contact||"").trim().toLowerCase();
+    if(href){
+      const link=el("a","btn btn-sm btn-primary","Подготовить письмо с чеком");
+      link.href=href+(copy?"&bcc="+encodeURIComponent(nrCopyAddress):"");
+      const msg=copy?"Проверь, что в «Скрытой копии» стоит "+nrCopyAddress+". Если поле пустое, отправь копию отдельно.":own?"Это твой адрес.":"Копия не настроена или адрес не загрузился.";
+      row.append(link,el("p","hint","Получатель — "+o.contact+". "+msg+" Подтверди отправку в почтовом приложении."));
+    }
+    if(copy){
+      const separate=el("a","btn btn-sm btn-ghost","Копия себе отдельно");
+      separate.href=own;row.append(separate);
+    }
   }
   async function loadOrders(){
     loadIncome();
+    nrCopyAddress="";
+    try{
+      const {data:pref}=await sb.from("nr_receipt_copy").select("email").maybeSingle();
+      if(pref&&nrReceiptEmail(pref.email))nrCopyAddress=pref.email;
+    }catch{}
     $("#ordstatus").textContent="Загружаю…";
     let q=sb.from("orders").select("*, vacancies(title,city,contact)").eq("status",otab==="receipts"?"paid":otab);
     if(otab==="receipts")q=q.like("pay_tx","yk:%").is("npd_receipt_url",null);
@@ -893,7 +906,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
             const result=await sb.from("orders").update({npd_receipt_url:value}).eq("id",o.id).eq("status","paid").eq("pay_tx",o.pay_tx).is("npd_receipt_url",null).select("id");
             if(result.error||!result.data?.length){toast("Не сохранилось. Проверь, не добавлен ли чек ранее.");return}
             toast("Чек доступен в кабинете");countBadges();
-            if(nrReceiptDraft(o,value)){
+            if(nrReceiptDraft(o,value)||nrCopyAddress){
               a.replaceChildren();nrMailActions(a,o,value);
               const done=el("button","btn btn-sm btn-ghost","Обновить список");done.type="button";done.onclick=()=>loadOrders();a.append(done);
             }else loadOrders();
