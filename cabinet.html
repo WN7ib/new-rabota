@@ -282,7 +282,8 @@
         const {error:e}=await sb.rpc("my_vacancy_close",{vid:v.id,k:it.k});toast(e?"Не получилось":"Вакансия закрыта и убрана с сайта");render()});
       b("Скопировать личную ссылку","btn-ghost",()=>NR.copy(new URL("cabinet.html#v="+v.id+"."+it.k,location.href).href));
       // платное продвижение — только когда Никита включит его в админке (после «Мой налог», 27.11); до этого всё бесплатно
-      if(S.paid_on===true&&(v.status==="approved"||v.status==="pending")){const pb=b("🚀 Продвинуть","btn-primary",()=>promote(v,it.k));a.prepend(pb)}
+      if(v.status==="pending"&&S.paid_on===true)box.append(el("p","hint","Продвижение станет доступно после одобрения вакансии."));
+      if(S.paid_on===true&&v.status==="approved"){const pb=b("🚀 Продвинуть","btn-primary",()=>promote(v,it.k));a.prepend(pb)}
       // шаг 31–32: «🔥 Срочно нужен человек» — бот расскажет всем в Telegram, с итоговой оплатой за смену
       if(v.status==="approved"){const ub=b("🔥 Срочно нужен человек","btn-primary",()=>urgentForm(v,it.k));a.prepend(ub)}
       if(v.urgent_until&&new Date(v.urgent_until)>new Date())box.append(el("p","hint","🔥 Срочно — до "+new Date(v.urgent_until).toLocaleString("ru-RU",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})+(v.urgent_pay?" · "+Number(v.urgent_pay).toLocaleString("ru-RU")+" ₽ за смену":"")))
@@ -311,7 +312,7 @@
           if(["top7","urgent"].includes(o.product) && (await paymentOptions)?.yookassa){
             const pay=el("button","btn btn-sm btn-primary","Оплатить через ЮКассу · "+Number(o.price).toLocaleString("ru-RU")+" ₽");
             pay.type="button";pay.onclick=()=>{if(confirm("Оплачиваю как физическое лицо. Перейти в ЮKassa на "+o.price+" ₽?"))payNow(o,v.id,it.k,"yookassa",pay)};
-            pr.append(pay);
+            if(v.status==="approved")pr.append(pay);else pr.append(el("span","hint","Ожидайте одобрения действующей вакансии."));
             if(o.status==="invoiced"){
               const verifyPay=el("button","btn btn-sm btn-ghost","Проверить оплату");verifyPay.type="button";
               verifyPay.onclick=async()=>{verifyPay.disabled=true;const result=await payCall({action:"check",order:o.id,vid:v.id,k:it.k});verifyPay.disabled=false;
@@ -488,6 +489,7 @@
     if(btn)btn.disabled=false;
     if(r.ok&&r.url){ls.set("nr-pay",{order:o.id,vid,k,at:Date.now()});location.href=r.url;return}
     if(r.status==="paid"){ls.set("nr-pay",null);toast("Оплата подтверждена");render();return}
+    if(r.error==="vacancy_unavailable"){toast("Для оплаты нужна одобренная вакансия с действующим сроком публикации.");render();return}
     if(r.error==="cancelled"||r.error==="existing_invoice"){toast(r.error==="cancelled"?"Заказ отменён. Создайте новый заказ.":"Уже есть счёт. Обратитесь в поддержку.");render();return}
     if(r.error==="already_paid"){toast("Заказ уже оплачен ✅");render();return}
     if(method==="yookassa"){toast(r.status==="invoiced"?"Счёт уже создан. Проверь статус в карточке вакансии.":"Платёж не открыт. Заказ сохранён, повтори оплату в его карточке.");return}
