@@ -302,6 +302,12 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     <!-- ЗАКАЗЫ -->
     <section id="v-orders" hidden style="flex-direction:column;gap:12px;margin-top:14px">
       <div class="panel" id="income" style="gap:6px"><b>💰 Доход</b><div id="incomeBody" class="help">Считаю…</div></div>
+      <details style="margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:14px">
+        <summary style="cursor:pointer;font-weight:700">Проверка оплаты без списания</summary>
+        <p class="help">Запросим статус магазина в ЮКассе и проверим два сценария на вымышленных данных. Заказы, вакансии и чеки не создаются.</p>
+        <button id="checkPay" class="btn btn-primary" type="button">Проверить оплату</button>
+        <p id="checkResult" role="status" style="white-space:pre-line;line-height:1.6"></p>
+      </details>
       <div class="tools"><div class="group" id="ordtabs"><button class="chip" type="button" data-o="new" aria-pressed="true">новые</button><button class="chip" type="button" data-o="invoiced" aria-pressed="false">ждут оплаты</button><button class="chip" type="button" data-o="receipts" aria-pressed="false">Нужен чек</button><button class="chip" type="button" data-o="paid" aria-pressed="false">оплачены</button><button class="chip" type="button" data-o="cancelled" aria-pressed="false">отменены</button></div>
         <div class="group" id="ordkind"><button class="chip" type="button" data-k="all" aria-pressed="true">все</button><button class="chip" type="button" data-k="shift" aria-pressed="false">смены под ключ</button><button class="chip" type="button" data-k="promo" aria-pressed="false">продвижение</button></div><span class="status" id="ordstatus"></span></div>
       <p class="help"><b>Смена под ключ:</b> найди человека → «Кандидат подтвердил» → отправь работодателю, как оплатить комиссию → получи деньги, пробей чек в «Мой налог» → «Оплачено». Каждый день смены — отдельный заказ. Если человек нужен и завтра — «Продлить на завтра». Ставку работнику бизнес платит ему сам, не тебе.<br><b>Продвижение:</b> пришли, как оплатить, получи деньги, нажми «Оплачено» — услуга включится сама.</p>
@@ -460,7 +466,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     $("#app").hidden=false;
     await loadSettings();
     const tab=new URLSearchParams(location.search).get("tab");
-    go(["updates","chat","dm"].includes(tab)?tab:"overview");
+    go(["updates","chat","dm","orders"].includes(tab)?tab:"overview");
   }
 
   // навигация
@@ -812,6 +818,17 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     line("Ещё в поиске (потенциал)",rub(inSearch),nSearch+" смен");
     if(avg)line("Средний заказ",rub(avg));
   }
+  $("#checkPay").onclick=async function(){
+    const out=$("#checkResult");
+    this.disabled=true;out.textContent="Запрашиваем статус магазина…";
+    try{
+      const {data,error}=await sb.functions.invoke("pay",{body:{action:"admin_diagnostic"}});
+      if(error||!Array.isArray(data?.passed))throw Error();
+      const state={ready:"ЮКасса подтвердила активный магазин",check:"Проверьте статус и номер магазина",auth:"ЮКасса отклонила доступ магазина",unreachable:"ЮКасса не подтвердила статус. Повторите позже."};
+      out.textContent=[state[data.provider]||"Статус неизвестен",...["top7","urgent"].map(k=>"Имитация «"+(k==="top7"?"В топ на 7 дней":"Срочно")+"» — "+(data.passed.includes(k)?"пройдена":"ошибка")),"Сценарии включают выставление счёта, неверную сумму и повторное подтверждение. Реальный перевод, уведомления ЮКассы и выдача чека не проверяются."].join("\n");
+    }catch{out.textContent="Проверка недоступна. Проверьте вход администратора и настройки оплаты."}
+    finally{this.disabled=false}
+  };
   async function loadOrders(){
     loadIncome();
     $("#ordstatus").textContent="Загружаю…";
