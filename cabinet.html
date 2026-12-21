@@ -241,6 +241,7 @@
     const logged=await account();
     if(logged&&TAB==="apps")return renderApps();
     if(logged&&TAB==="shifts")return renderShifts();
+    if(logged){const shortcut=el("button","btn btn-ghost","Смены под ключ · заказы и оплата");shortcut.onclick=()=>{TAB="shifts";render()};cab.append(shortcut)}
     const my=ls.get("nr-my",[]);
     if(logged){ // вакансии аккаунта: ключ управления берём из этого браузера или выпускаем новый
       const session=T;
@@ -398,7 +399,55 @@
 
   // ═════════ смены ═════════
   const when=d=>new Date(d).toLocaleString("ru-RU",{weekday:"short",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
+  async function shiftOrders(){
+    const session=T, host=el("section","");cab.append(host);
+    const query=(action,order)=>payCall({action,order,t:session});
+    const res=await query("shift_list");
+    if(!host.isConnected||T!==session)return;
+    if(!res.ok||!Array.isArray(res.orders)){host.append(el("p","hint","Не удалось получить заказы смен. Обновите страницу."));return}
+    if(!res.orders.length)return;
+    host.append(el("h2",null,"Смены под ключ"));
+    const target=location.hash.slice(7);
+    const labels={search:"Подбираем кандидата",confirmed:"Выход подтверждён",done:"Смена завершена",no_show:"Ищем замену",replaced:"Замена подтверждена",cancelled:"Отменена"};
+    for(const o of res.orders.sort((a,b)=>Number(b.id===target)-Number(a.id===target))){
+      const card=el("article","card open"), title=el("h3",null,(o.company||"Смена")+" · №"+o.id.slice(0,8));
+      card.style.cssText="display:block;margin-bottom:14px;overflow-wrap:anywhere";
+      const date=new Date(o.shift_at).toLocaleDateString("ru-RU",{timeZone:"Europe/Saratov"});
+      card.append(title,el("p",null,[date,o.schedule,o.city,o.address].filter(Boolean).join(" · ")),
+        el("p",null,o.task||"Смена под ключ"),el("p","hint",(labels[o.shift_status]||"")+" · Человек: "+o.people+" · Ставка: "+o.worker_pay+" ₽"),
+        el("p",null,"Комиссия New.работа · "+o.price+" ₽"));
+      host.append(card);
+      const ready=["confirmed","done","replaced"].includes(o.shift_status);
+      function action(label,op){
+        const b=el("button","btn btn-primary",label);b.type="button";card.append(b);
+        b.onclick=async()=>{b.disabled=true;const r=await query(op,o.id);b.disabled=false;
+          if(session!==T||!host.isConnected)return;
+          if(r.ok&&r.url){location.assign(r.url);return}
+          toast(r.status==="paid"?"Оплата подтверждена":r.error==="payment_canceled"?"Платёж отменён. Можно оплатить заново.":r.ok?"Пока ждём подтверждения ЮКассы":"Не удалось получить платёж. Обнови страницу или напиши в поддержку.");
+          if(r.ok)render()};
+      }
+      if(o.status==="paid"){
+        card.append(el("p",null,"✅ Оплачено"));
+        if(o.receipt&&o.receipt.startsWith("https://lknpd.nalog.ru/")){const a=el("a","btn btn-ghost","Чек ФНС");a.href=o.receipt;a.rel="noopener noreferrer";a.target="_blank";card.append(a)}
+        else card.append(el("p","hint","Чек появится после оформления."));
+      }else if(o.status==="cancelled"||o.shift_status==="cancelled")card.append(el("p","hint","Заказ отменён"));
+      else{
+        if(ready&&o.price>0&&(await paymentOptions)?.yookassa){
+          const terms=el("a","hint","Условия оплаты и возврата");terms.href="https://newrabota.site/requisites.html#terms";terms.target="_blank";terms.rel="noopener";terms.style.display="block";card.append(terms);
+          action((o.online?"Продолжить оплату":"Оплатить через ЮКассу")+" · "+o.price+" ₽","shift_create");
+        }else card.append(el("p","hint",!ready?"Оплата откроется после подтверждения выхода кандидата.":o.price?"Онлайн-оплата сейчас недоступна.":"Оплата не требуется."));
+        if(o.online){
+          action("Проверить оплату","shift_check");
+          if(target===o.id&&location.hash.startsWith("#shift=")){
+            history.replaceState(null,"",location.pathname);
+            query("shift_check",o.id).then(r=>{if(session===T&&host.isConnected){if(r.status==="paid"||r.error==="payment_canceled")render();else toast("Ожидаем подтверждения. Проверь оплату через минуту.")}});
+          }
+        }
+      }
+    }
+  }
   async function renderShifts(){
+    void shiftOrders();
     const add=el("button","btn btn-primary","＋ Новая смена");add.type="button";add.onclick=()=>shiftForm(null);cab.append(add);
     cab.append(el("p","hint","Создай смену и отправь людям ссылку: они записываются в боте, Неви напоминает им накануне и за 2 часа. Записалось больше, чем мест, — лишние в резерве, ты выбираешь основных. Кто-то отменил — бот сам предложит место резерву и напишет тебе, кто заменил."));
     const {data,error}=await sb.rpc("emp_events",{t:T});
@@ -578,6 +627,7 @@
       sh.remove();toast("Сохранено. Вакансия снова на проверке");render()});
     sh.append(f);document.body.append(sh);sh.addEventListener("click",e=>{if(e.target===sh)sh.remove()});
   }
+  if(/^#shift(=|$)/.test(location.hash))TAB="shifts";
   finishVK().then(()=>NR.settings()).then(s=>{S=s||{}}).finally(render);
 })();
 </script>
