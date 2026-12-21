@@ -310,7 +310,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       </details>
       <div class="tools"><div class="group" id="ordtabs"><button class="chip" type="button" data-o="new" aria-pressed="true">новые</button><button class="chip" type="button" data-o="invoiced" aria-pressed="false">ждут оплаты</button><button class="chip" type="button" data-o="receipts" aria-pressed="false">Нужен чек</button><button class="chip" type="button" data-o="paid" aria-pressed="false">оплачены</button><button class="chip" type="button" data-o="cancelled" aria-pressed="false">отменены</button></div>
         <div class="group" id="ordkind"><button class="chip" type="button" data-k="all" aria-pressed="true">все</button><button class="chip" type="button" data-k="shift" aria-pressed="false">смены под ключ</button><button class="chip" type="button" data-k="promo" aria-pressed="false">продвижение</button></div><span class="status" id="ordstatus"></span></div>
-      <p class="help"><b>Смена под ключ:</b> найди человека → «Кандидат подтвердил» → отправь работодателю, как оплатить комиссию → получи деньги, пробей чек в «Мой налог» → «Оплачено». Каждый день смены — отдельный заказ. Если человек нужен и завтра — «Продлить на завтра». Ставку работнику бизнес платит ему сам, не тебе.<br><b>Продвижение:</b> пришли, как оплатить, получи деньги, нажми «Оплачено» — услуга включится сама.</p>
+      <p class="help"><b>Смена под ключ:</b> найди человека → «Кандидат подтвердил» → «Ждут оплаты» → «Ссылка ЮКассы». Оплата также доступна в кабинете заказчика. Статус обновится автоматически. Оформи чек в «Мой налог» и добавь ссылку в «Нужен чек». Каждый день смены — отдельный заказ. Если человек нужен и завтра — «Продлить на завтра». Ставку работнику бизнес платит ему сам, не тебе.<br><b>Продвижение:</b> пришли, как оплатить, получи деньги, нажми «Оплачено» — услуга включится сама.</p>
       <div class="list" id="ordlist"></div>
     </section>
 
@@ -825,7 +825,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       const {data,error}=await sb.functions.invoke("pay",{body:{action:"admin_diagnostic"}});
       if(error||!Array.isArray(data?.passed))throw Error();
       const state={ready:"ЮКасса подтвердила активный магазин",check:"Проверьте статус и номер магазина",auth:"ЮКасса отклонила доступ магазина",unreachable:"ЮКасса не подтвердила статус. Повторите позже."};
-      out.textContent=[state[data.provider]||"Статус неизвестен",...["top7","urgent"].map(k=>"Имитация «"+(k==="top7"?"В топ на 7 дней":"Срочно")+"» — "+(data.passed.includes(k)?"пройдена":"ошибка")),"Сценарии включают выставление счёта, неверную сумму и повторное подтверждение. Реальный перевод, уведомления ЮКассы и выдача чека не проверяются."].join("\n");
+      out.textContent=[state[data.provider]||"Статус неизвестен",...["top7","urgent","shift"].map(k=>"Имитация «"+PROD[k]+"» — "+(data.passed.includes(k)?"пройдена":"ошибка")),"Сценарии включают выставление счёта, неверную сумму и повторное подтверждение. Реальный перевод, уведомления ЮКассы и выдача чека не проверяются."].join("\n");
     }catch{out.textContent="Проверка недоступна. Проверьте вход администратора и настройки оплаты."}
     finally{this.disabled=false}
   };
@@ -866,7 +866,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     $("#ordstatus").textContent="Загружаю…";
     let q=sb.from("orders").select("*, vacancies(title,city,contact)").eq("status",otab==="receipts"?"paid":otab);
     if(otab==="receipts")q=q.like("pay_tx","yk:%").is("npd_receipt_url",null);
-    if(otab==="receipts")q=q.in("product",["urgent","top7"]);else if(okind==="shift")q=q.eq("product","shift");else if(okind==="promo")q=q.neq("product","shift");
+    if(otab==="receipts")q=q.in("product",["urgent","top7","shift"]);else if(okind==="shift")q=q.eq("product","shift");else if(okind==="promo")q=q.neq("product","shift");
     q=okind==="shift"?q.order("shift_at",{ascending:true}):q.order("created_at",{ascending:false});
     const {data,error}=await q.limit(200);
     const list=$("#ordlist");list.textContent="";
@@ -882,12 +882,23 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       const a=el("div","row-actions");const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
       const set=async s=>{const {error}=await sb.from("orders").update({status:s}).eq("id",o.id);toast(error?"Не сохранилось":s==="paid"?"Оплачено — услуга включена":"Сохранено");loadOrders();countBadges()};
       const yoo=String(o.pay_tx||"").startsWith("yk:");
+      attachReceipt(o,c,a,mk,yoo);
+      if(!yoo&&o.status==="new")mk("Отправил, как оплатить","btn-ghost",()=>set("invoiced"));
+      if(!yoo&&o.status!=="paid")mk("✅ Оплачено","ok",()=>set("paid"));
+      if(!yoo&&o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>set("cancelled"));
+      mk("Открыть вакансию","btn-ghost",()=>window.open("vacancy.html?id="+o.vacancy_id,"_blank"));
+      c.append(a);list.append(c);
+    }
+  }
+
+  // карточка «Смены под ключ»
+  function attachReceipt(o,c,a,mk,yoo){
       if(yoo&&o.status==="paid"){
         if(o.npd_receipt_url){
           const receipt=el("a","btn btn-sm btn-ghost","Открыть чек ФНС");
           receipt.href=o.npd_receipt_url;receipt.target="_blank";receipt.rel="noopener noreferrer";a.append(receipt);nrMailActions(a,o,o.npd_receipt_url);
         }else{
-          const service="Продвижение вакансии · "+PROD[o.product]+" · заказ "+o.id.slice(0,8);
+          const service=(o.product==="shift"?"":"Продвижение вакансии · ")+PROD[o.product]+" · заказ "+o.id.slice(0,8);
           const date=o.paid_at?new Date(o.paid_at).toLocaleString("ru-RU",{timeZone:"Europe/Saratov"}):"уточните в ЮКассе";
           const note=el("p","desc","Для «Моего налога» · "+service+" · "+rub(o.price)+" до вычета комиссии. Подтверждение в системе (Саратов) — "+date+". Сверьте дату расчёта и тип покупателя. Проверьте, нет ли уже чека. После выдачи передайте чек покупателю.");
           c.append(note);
@@ -902,7 +913,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
             const value=url.value.trim();
             if(!/^https:\/\/lknpd\.nalog\.ru\/api\/v1\/receipt\/\d{12}\/[a-zA-Z0-9_-]+(?:\/(?:print|pdf))?\/?$/.test(value)){toast("Вставь ссылку на чек с lknpd.nalog.ru");return}
             if(value.split("/")[6]!=="645122940203"){toast("ИНН в ссылке не совпадает с реквизитами исполнителя. Проверьте чек.");return}
-            if(!confirm("Проверь чек на "+rub(o.price)+" для заказа "+o.id.slice(0,8)+". Показать его владельцу вакансии?"))return;
+            if(!confirm("Проверь чек на "+rub(o.price)+" для заказа "+o.id.slice(0,8)+". Показать его заказчику?"))return;
             const result=await sb.from("orders").update({npd_receipt_url:value}).eq("id",o.id).eq("status","paid").eq("pay_tx",o.pay_tx).is("npd_receipt_url",null).select("id");
             if(result.error||!result.data?.length){toast("Не сохранилось. Проверь, не добавлен ли чек ранее.");return}
             toast("Чек доступен в кабинете");countBadges();
@@ -913,15 +924,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
           });
         }
       }
-      if(!yoo&&o.status==="new")mk("Отправил, как оплатить","btn-ghost",()=>set("invoiced"));
-      if(!yoo&&o.status!=="paid")mk("✅ Оплачено","ok",()=>set("paid"));
-      if(!yoo&&o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>set("cancelled"));
-      mk("Открыть вакансию","btn-ghost",()=>window.open("vacancy.html?id="+o.vacancy_id,"_blank"));
-      c.append(a);list.append(c);
-    }
   }
-
-  // карточка «Смены под ключ»
   function shiftCard(o){
     const c=el("article","card open");const left=el("div");left.style.minWidth="0";
     const day=o.days_total>1?" · день "+o.day_no+" из "+o.days_total:(o.day_no>1?" · день "+o.day_no:"");
@@ -946,13 +949,23 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     ].filter(Boolean);
     c.append(el("p","desc",lines.join("\n")));
     const a=el("div","row-actions");const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
-    const upd=async(row,msg)=>{const {error}=await sb.from("orders").update(row).eq("id",o.id);toast(error?"Не сохранилось":msg||"Сохранено");loadOrders();countBadges()};
-    if(o.shift_status==="search"||o.shift_status==="no_show")mk("🤝 Кандидат подтвердил","ok",()=>{
-      const who=prompt("Кто выходит? (имя, @ник или телефон)",o.candidate||"");if(who===null)return;
-      upd({shift_status:o.shift_status==="no_show"?"replaced":"confirmed",candidate:who.trim().slice(0,200)||o.candidate,status:o.status==="new"?"invoiced":o.status},"Отметил. Отправь работодателю, как оплатить "+rub(o.price))});
-    const found=o.shift_status!=="search";   // комиссию берём только после подтверждения кандидата
-    if(found&&o.status==="new")mk("Отправил, как оплатить","btn-ghost",()=>upd({status:"invoiced"}));
-    if(found&&o.status!=="paid"&&o.status!=="cancelled")mk("✅ Оплачено "+rub(o.price),"ok",()=>upd({status:"paid"},"Оплачено — не забудь чек в «Мой налог»"));
+    const upd=async(row,msg)=>{let q=sb.from("orders").update(row).eq("id",o.id).eq("status",o.status).eq("shift_status",o.shift_status);if(row.status)q=o.pay_tx?q.eq("pay_tx",o.pay_tx):q.is("pay_tx",null);const {error,data}=await q.select("id");toast(error||!data?.length?"Не сохранилось":msg||"Сохранено");loadOrders();countBadges()};
+    if(o.status!=="cancelled"&&(o.shift_status==="search"||o.shift_status==="no_show"))mk("🤝 Кандидат подтвердил","ok",()=>{
+      const who=prompt("Кто выходит? (имя, @ник или телефон)",o.candidate||"");if(who===null)return;if(!who.trim()){toast("Укажи подтверждённого кандидата");return}
+      upd({shift_status:o.shift_status==="no_show"?"replaced":"confirmed",candidate:who.trim().slice(0,200)||o.candidate,status:o.status==="new"?"invoiced":o.status},"Выход подтверждён. Открой «Ждут оплаты» для получения ссылки.")});
+    const found=["confirmed","done","replaced"].includes(o.shift_status);   // комиссию берём только после подтверждения кандидата
+    const yoo=String(o.pay_tx||"").startsWith("yk:");
+    attachReceipt(o,c,a,mk,yoo);
+    if(o.status==="paid")c.append(el("p","desc","✅ Оплачено · "+rub(o.price)));
+    if(found&&o.status!=="paid"&&o.status!=="cancelled"&&o.price>0){
+      c.append(el("p","desc",yoo?"Счёт ЮКассы выставлен. Подтверждение автоматическое.":o.employer_id?"Оплата открыта в кабинете работодателя → Смены и записи.":"Заявка без кабинета. Передайте заказчику ссылку на оплату."));
+      mk("Ссылка ЮКассы · "+rub(o.price),"ok",async()=>{
+        const {data:r,error}=await sb.functions.invoke("pay",{body:{action:"admin_shift_link",order:o.id}});
+        if(r?.url){try{await navigator.clipboard.writeText(r.url);toast("Ссылка на оплату скопирована")}catch{prompt("Скопируйте ссылку",r.url)}}
+        else toast(r?.status==="paid"?"Оплачено":r?.error==="payment_canceled"?"Платёж отменён. Запроси ссылку снова.":error?"Не удалось открыть счёт":"Проверь статус в ЮКассе");
+        loadOrders();countBadges();
+      });
+    }
     if(["confirmed","replaced"].includes(o.shift_status)){
       mk("Отработал","btn-ghost",()=>upd({shift_status:"done"}));
       mk("Не вышел → замена","btn-ghost",()=>upd({shift_status:"no_show"},"Ищем замену бесплатно"));
@@ -970,7 +983,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       if(error){toast("Не получилось: "+error.message);return}
       upd({admin_note:((o.admin_note?o.admin_note+"\n":"")+"Опубликовано: events.html#e-"+data.id).slice(0,600)},"Опубликовано в «Мероприятиях»")});
     mk("Заметка","btn-ghost",()=>{const t=prompt("Заметка для себя",o.admin_note||"");if(t!==null)upd({admin_note:t.trim().slice(0,600)||null})});
-    if(o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>{if(confirm("Отменить смену?"))upd({status:"cancelled",shift_status:"cancelled"})});
+    if(!yoo&&o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>{if(confirm("Отменить смену?"))upd({status:"cancelled",shift_status:"cancelled"})});
     c.append(a);return c;
   }
 
