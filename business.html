@@ -149,7 +149,7 @@
   <h2>Вопросы</h2>
   <div class="faq">
     <details><summary>Где увидят мою вакансию?</summary><p>На сайте, в Telegram-канале <a href="https://t.me/NEWIrabota" target="_blank" rel="noopener">@NEWIrabota</a>, в канале <a href="https://vk.ru/club243548676" target="_blank" rel="noopener">ВКонтакте</a> и в рассылке бота подписчикам вашего города.</p></details>
-    <details><summary>Как платить комиссию?</summary><p id="payInfo">Переводом по СБП после подтверждения кандидата. Пришлём реквизиты в Telegram или по телефону и чек самозанятого.</p></details>
+    <details><summary>Как платить комиссию?</summary><p id="payInfo">После подтверждения выхода кандидата оплатите комиссию через ЮКассу в кабинете → Смены и записи. Если вы заказали без входа, запросите у нас ссылку на оплату.</p></details>
     <details><summary>Если нужен человек каждый день?</summary><p>Выберите «Неделя», «Месяц» или «Свой срок» и отметьте дни недели. Каждый выход — отдельные <span data-price="shift">1 000</span> ₽ за человека, оплачиваются по мере подтверждения.</p></details>
     <details><summary>А если человек не пришёл?</summary><p>Напишите нам — найдём замену бесплатно. Платить второй раз за этот выход не нужно.</p></details>
     <details><summary>А если нужен взрослый сотрудник?</summary><p>Подберём и взрослого. Разовые и сменные выходы 18+ — в заявке выберите «Полная смена 8–12 ч (18+)», <span data-price="shift_adult">1 500</span> ₽ за выход после подтверждения кандидата (для молодёжи 14–25 — <span data-price="shift">1 000</span> ₽). Постоянного сотрудника разместите как вакансию с галочкой «Для взрослых» — она появится на сайте и в канале; на подбор под ключ напишите нам, условия обсудим. Платите только вы, с соискателя мы денег не берём.</p></details>
@@ -309,9 +309,11 @@
     const sh=el("div","sheet"),f=el("div","form");
     const who=type==="split"?"двух человек":type==="task"?"исполнителя":"человека";
     f.append(el("h2",null,"Заявка принята ✅"),
-      el("p","full",(n>1?"Дат в графике: "+n+". ":"")+"Подберём "+who+" и напишем вам: "+p.contact+". Когда кандидат подтвердит выход, пришлём реквизиты: "+rub(fee)+(type==="split"?" за смену (за пару)":" за выход")+(n>1?" — оплачиваете по мере смен":"")+"."),
+      el("p","full",(n>1?"Дат в графике: "+n+". ":"")+"Подберём "+who+" и напишем вам: "+p.contact+". Когда кандидат подтвердит выход, комиссия составит "+rub(fee)+(type==="split"?" за смену (за пару)":" за выход")+(n>1?" — оплачиваете по мере смен":"")+"."),
       el("p","hint full",(type==="split"?"По "+rub(pay)+" каждому из двоих":type==="task"?rub(pay)+" за результат":"Ставку "+rub(pay))+" платите сами"+(type==="task"?" после сдачи работы":" после смены")+". Если человек не выйдет — заменим бесплатно."));
     const row=el("div","row");
+    f.append(el("p","hint full","Номера заявок: "+data.map(x=>x.id.slice(0,8)).join(", ")+". "+(ls.get("nr-emp","")?"Оплата через ЮКассу в кабинете → Смены и записи после подтверждения кандидата.":"Запросите ссылку на оплату у менеджера после подтверждения кандидата.")));
+    if(ls.get("nr-emp","")){const link=el("a","btn btn-primary","Мои заказы смен");link.href="cabinet.html#shift";row.append(link)}
     if(bot){const a=el("a","btn btn-primary","Открыть бота New.работа");a.href="https://t.me/"+bot;a.target="_blank";a.rel="noopener";a.style.textDecoration="none";row.append(a)}
     const ok=el("button","btn btn-ghost","Готово");ok.type="button";ok.onclick=()=>sh.remove();row.append(ok);f.append(row);
     sh.append(f);document.body.append(sh);sh.addEventListener("click",ev=>{if(ev.target===sh)sh.remove()});
