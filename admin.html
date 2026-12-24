@@ -304,7 +304,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       <div class="panel" id="income" style="gap:6px"><b>💰 Доход</b><div id="incomeBody" class="help">Считаю…</div></div>
       <details style="margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:14px">
         <summary style="cursor:pointer;font-weight:700">Проверка оплаты без списания</summary>
-        <p class="help">Запросим статус магазина в ЮКассе и проверим два сценария на вымышленных данных. Заказы, вакансии и чеки не создаются.</p>
+        <p class="help">Запросим статус магазина в ЮKassa и проверим пять типов заказов на вымышленных данных. Реальные платежи, вакансии и чеки не создаются.</p>
         <button id="checkPay" class="btn btn-primary" type="button">Проверить оплату</button>
         <p id="checkResult" role="status" style="white-space:pre-line;line-height:1.6"></p>
       </details>
@@ -825,7 +825,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       const {data,error}=await sb.functions.invoke("pay",{body:{action:"admin_diagnostic"}});
       if(error||!Array.isArray(data?.passed))throw Error();
       const state={ready:"ЮКасса подтвердила активный магазин",check:"Проверьте статус и номер магазина",auth:"ЮКасса отклонила доступ магазина",unreachable:"ЮКасса не подтвердила статус. Повторите позже."};
-      out.textContent=[state[data.provider]||"Статус неизвестен",...["top7","urgent","shift"].map(k=>"Имитация «"+PROD[k]+"» — "+(data.passed.includes(k)?"пройдена":"ошибка")),"Сценарии включают выставление счёта, неверную сумму и повторное подтверждение. Реальный перевод, уведомления ЮКассы и выдача чека не проверяются."].join("\n");
+      out.textContent=[state[data.provider]||"Статус неизвестен",...["top7","urgent","verify","business","shift"].map(k=>"Имитация «"+PROD[k]+"» — "+(data.passed.includes(k)?"пройдена":"ошибка")),"Тестируются пять типов заказов, проверка суммы и повторное подтверждение. СБП включён в API-запрос; реальное списание, доставка webhook и выдача чека этой проверкой не выполняются."].join("\n");
     }catch{out.textContent="Проверка недоступна. Проверьте вход администратора и настройки оплаты."}
     finally{this.disabled=false}
   };
