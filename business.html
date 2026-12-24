@@ -287,7 +287,7 @@
     if($("#s-website").value)return;
     if(!sb){toast("Сайт ещё не подключён к базе");return}
     const {ds,pr,ppl,pay,fee}=calc();const v=id=>$(id).value.trim();
-    const miss=[];if(v("#s-company").length<2)miss.push("компанию");if(v("#s-contact").length<3)miss.push("контакт");if(v("#s-address").length<5)miss.push("адрес точки");
+    const miss=[];if(!/[а-яёa-z]{2}/i.test(v("#s-company")))miss.push("компанию");if(!/^(?:\+?\d[\d ()-]{8,18}\d|@[a-z0-9_]{5,32}|[^\s@]+@[^\s@]+\.[^\s@]+)$/i.test(v("#s-contact")))miss.push("действительный телефон, @Telegram или email");if(v("#s-address").length<5||!/[а-яёa-z]{2}/i.test(v("#s-address")))miss.push("адрес точки");
     if(type==="task"&&v("#s-res").length<3)miss.push("результат задачи");if(!(pay>=100))miss.push(type==="task"?"оплату за задачу (от 100 ₽)":"ставку работнику (от 100 ₽)");
     if(miss.length){err.textContent="Заполните: "+miss.join(", ")+".";err.hidden=false;return}
     if(pr.length){err.textContent=pr[0];err.hidden=false;$("#s-warn").scrollIntoView({behavior:"smooth",block:"center"});return}
@@ -300,7 +300,7 @@
       time_from:$("#s-from").value,time_to:$("#s-to").value,age_min:ageNow(),people:ppl,worker_pay:pay,
       with_friend:$("#s-friend").checked,is_urgent:$("#s-urgent").checked,safe_ack:true,
       schedule:(TYPE[type]+" · "+T+days+" · "+$("#s-from").value+"–"+$("#s-to").value).slice(0,200)};
-    const btn=$("#s-send");btn.disabled=true;btn.textContent="Отправляю…";
+    if(!ls.get("nr-emp","")){err.textContent="Сначала войдите в кабинет работодателя, чтобы заказ и оплата сохранились в аккаунте.";err.hidden=false;const a=el("a","btn btn-primary","Войти в кабинет");a.href="cabinet.html#shift";err.append(document.createElement("br"),a);return;} const btn=$("#s-send");btn.disabled=true;btn.textContent="Отправляю…";
     const {data,error}=await sb.rpc("shift_order_create",{t:ls.get("nr-emp","")||null,p});
     btn.disabled=false;btn.textContent="Отправить заявку";
     if(error){const m=error.message||"";err.textContent=/too many/.test(m)?"Слишком много заявок за сутки. Напишите нам в бота.":/night/.test(m)?"Только с 06:00 до 22:00.":/too long/.test(m)?"Смена слишком длинная для выбранного возраста.":/holiday/.test(m)?"В государственные праздники до 18 лет работать нельзя.":/need result/.test(m)?"Опишите результат задачи.":/bad date/.test(m)?"Проверьте даты: не раньше сегодняшнего дня и не дальше 100 дней.":"Не получилось отправить. Попробуйте ещё раз или напишите нам в бота.";err.hidden=false;return}
@@ -308,11 +308,11 @@
     const bot=String(S.bot_username||"").replace(/^@/,"");
     const sh=el("div","sheet"),f=el("div","form");
     const who=type==="split"?"двух человек":type==="task"?"исполнителя":"человека";
-    f.append(el("h2",null,"Заявка принята ✅"),
-      el("p","full",(n>1?"Дат в графике: "+n+". ":"")+"Подберём "+who+" и напишем вам: "+p.contact+". Когда кандидат подтвердит выход, комиссия составит "+rub(fee)+(type==="split"?" за смену (за пару)":" за выход")+(n>1?" — оплачиваете по мере смен":"")+"."),
+    f.append(el("h2",null,"Заявка отправлена на проверку"),
+      el("p","full",(n>1?"Дат в графике: "+n+". ":"")+"После проверки заявки подберём "+who+" и напишем вам: "+p.contact+". Когда кандидат подтвердит выход, комиссия составит "+rub(fee)+(type==="split"?" за смену (за пару)":" за выход")+(n>1?" — оплачиваете по мере смен":"")+"."),
       el("p","hint full",(type==="split"?"По "+rub(pay)+" каждому из двоих":type==="task"?rub(pay)+" за результат":"Ставку "+rub(pay))+" платите сами"+(type==="task"?" после сдачи работы":" после смены")+". Если человек не выйдет — заменим бесплатно."));
     const row=el("div","row");
-    f.append(el("p","hint full","Номера заявок: "+data.map(x=>x.id.slice(0,8)).join(", ")+". "+(ls.get("nr-emp","")?"Оплата через ЮКассу в кабинете → Смены и записи после подтверждения кандидата.":"Запросите ссылку на оплату у менеджера после подтверждения кандидата.")));
+    f.append(el("p","hint full","Номера заявок: "+data.map(x=>x.id.slice(0,8)).join(", ")+". "+(ls.get("nr-emp","")?"Пока платить не нужно. После подтверждения кандидата кнопка оплаты появится в разделе «Мои заказы смен».":"Запросите ссылку на оплату у менеджера после подтверждения кандидата.")));
     if(ls.get("nr-emp","")){const link=el("a","btn btn-primary","Мои заказы смен");link.href="cabinet.html#shift";row.append(link)}
     if(bot){const a=el("a","btn btn-primary","Открыть бота New.работа");a.href="https://t.me/"+bot;a.target="_blank";a.rel="noopener";a.style.textDecoration="none";row.append(a)}
     const ok=el("button","btn btn-ghost","Готово");ok.type="button";ok.onclick=()=>sh.remove();row.append(ok);f.append(row);
