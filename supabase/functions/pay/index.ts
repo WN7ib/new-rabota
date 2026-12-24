@@ -1,4 +1,7 @@
-// Оплата продвижения. Серверные секреты задаются в Supabase.
+// Оплата New.работа через ЮKassa. Секреты читаются только из Supabase Edge Function Secrets.
+// Новые заказы: обычная страница ЮKassa или отдельный метод СБП.
+// payment.succeeded/canceled: платеж повторно читается из API ЮKassa и сверяется по сумме, магазину и metadata.
+// Platega оставлена только для сверки старых заказов.
 //
 // Запросы:
 //  • с сайта (кабинет): POST {action:"create", order, vid, k, method:"sbp"|"card"} → {url} — ссылка на страницу оплаты Platega;
