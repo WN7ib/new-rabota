@@ -310,7 +310,7 @@
         }
         const un=os.filter(o=>o.status==="new"||o.status==="invoiced");
         for(const o of un){const pr=el("div","acts");pr.style.marginTop="6px";pr.append(el("span","hint","Заказ "+o.id.slice(0,8)+": "+PROD[o.product]+" — "+Number(o.price).toLocaleString("ru-RU")+" ₽ "));
-          if(["top7","urgent"].includes(o.product)){
+          if(["top7","urgent","verify","business"].includes(o.product)){
             const total=Number(o.price).toLocaleString("ru-RU")+" ₽";
             if((await paymentOptions)?.yookassa){
               const pay=el("button","btn btn-sm btn-primary","Оплатить через ЮKassa · "+total);pay.type="button";
@@ -586,7 +586,7 @@
     d.append(el("label",null,"Куда отправить чек"),choice,email,ci);f.append(d);
     const err=el("p","err");err.hidden=true;f.append(err);
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();const s=el("button","btn btn-primary","Заказать");s.type="submit";row.append(c,s);f.append(row);
-    const direct=()=>["top7","urgent"].includes(pick);
+    const direct=()=>["top7","urgent","verify","business"].includes(pick);
     function refreshPay(){person.hidden=!direct();person.style.display=direct()?"flex":"none";s.textContent=direct()?"Перейти к оплате":"Заказать"}
     list.addEventListener("change",refreshPay);refreshPay();
     f.addEventListener("submit",async e=>{e.preventDefault();
