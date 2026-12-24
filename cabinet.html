@@ -310,10 +310,15 @@
         }
         const un=os.filter(o=>o.status==="new"||o.status==="invoiced");
         for(const o of un){const pr=el("div","acts");pr.style.marginTop="6px";pr.append(el("span","hint","Заказ "+o.id.slice(0,8)+": "+PROD[o.product]+" — "+Number(o.price).toLocaleString("ru-RU")+" ₽ "));
-          if(["top7","urgent"].includes(o.product) && (await paymentOptions)?.yookassa){
-            const pay=el("button","btn btn-sm btn-primary","Оплатить через ЮКассу · "+Number(o.price).toLocaleString("ru-RU")+" ₽");
-            pay.type="button";pay.onclick=()=>{if(confirm("Оплачиваю как физическое лицо. Перейти в ЮKassa на "+o.price+" ₽?"))payNow(o,v.id,it.k,"yookassa",pay)};
-            if(v.status==="approved")pr.append(pay);else pr.append(el("span","hint","Ожидайте одобрения действующей вакансии."));
+          if(["top7","urgent","verify","business"].includes(o.product)){
+            const total=Number(o.price).toLocaleString("ru-RU")+" ₽";
+            if((await paymentOptions)?.yookassa){
+              const pay=el("button","btn btn-sm btn-primary","Оплатить через ЮKassa · "+total);pay.type="button";
+              pay.onclick=()=>payNow(o,v.id,it.k,"smart",pay);
+              const sbp=el("button","btn btn-sm btn-ghost","Оплатить по СБП · "+total);sbp.type="button";
+              sbp.onclick=()=>payNow(o,v.id,it.k,"sbp",sbp);
+              if(v.status==="approved")pr.append(pay,sbp);else pr.append(el("span","hint","Ожидайте одобрения действующей вакансии."));
+            }else pr.append(el("span","hint","Онлайн-оплата ЮKassa временно недоступна. Попробуйте позже."));
             if(o.status==="invoiced"){
               const verifyPay=el("button","btn btn-sm btn-ghost","Проверить оплату");verifyPay.type="button";
               verifyPay.onclick=async()=>{verifyPay.disabled=true;const result=await payCall({action:"check",order:o.id,vid:v.id,k:it.k});verifyPay.disabled=false;
@@ -321,11 +326,8 @@
                 if(["paid","cancelled"].includes(result.status))render()};
               pr.append(verifyPay);
             }
-            box.append(pr,el("p","hint","Для физлиц. Карта или СБП. После оплаты чек будет доступен в карточке заказа."));continue;
+            box.append(pr,el("p","hint","Выбери обычную оплату ЮKassa или отдельную оплату по СБП. Чек будет доступен в карточке заказа."));continue;
           }
-          const total=Number(o.price).toLocaleString("ru-RU")+" ₽";
-          const p1=el("button","btn btn-sm btn-primary","СБП · "+total+" · Рекомендуем");p1.type="button";p1.onclick=()=>payNow(o,v.id,it.k,"sbp",p1);
-          const p2=el("button","btn btn-sm btn-ghost","Картой · "+total);p2.type="button";p2.onclick=()=>payNow(o,v.id,it.k,"card",p2);pr.append(p1,p2);box.append(pr,el("p","hint","Сумма одинакова. New.работа не добавляет комиссию за оплату."))}
         if(un.length){const pi=el("p","hint");pi.style.whiteSpace="pre-line";box.append(pi);   // шаг 33: реквизиты только заказавшему
           sb.rpc("my_pay_info",{vid:v.id,k:it.k}).then(({data:inf,error:pe})=>{const t=(!pe&&inf)||S.pay_info;if(t)pi.textContent="Как оплатить: "+t+"\nНомер заказа (укажи в комментарии к переводу): "+un[0].id.slice(0,8);else pi.remove()})}}
     }
@@ -401,7 +403,7 @@
   const when=d=>new Date(d).toLocaleString("ru-RU",{weekday:"short",day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"});
   async function shiftOrders(){
     const session=T, host=el("section","");cab.append(host);
-    const query=(action,order)=>payCall({action,order,t:session});
+    const query=(action,order,method)=>payCall({action,order,t:session,method});
     const res=await query("shift_list");
     if(!host.isConnected||T!==session)return;
     if(!res.ok||!Array.isArray(res.orders)){host.append(el("p","hint","Не удалось получить заказы смен. Обновите страницу."));return}
@@ -418,9 +420,9 @@
         el("p",null,"Комиссия New.работа · "+o.price+" ₽"));
       host.append(card);
       const ready=["confirmed","done","replaced"].includes(o.shift_status);
-      function action(label,op){
+      function action(label,op,method){
         const b=el("button","btn btn-primary",label);b.type="button";card.append(b);
-        b.onclick=async()=>{b.disabled=true;const r=await query(op,o.id);b.disabled=false;
+        b.onclick=async()=>{b.disabled=true;const r=await query(op,o.id,method);b.disabled=false;
           if(session!==T||!host.isConnected)return;
           if(r.ok&&r.url){location.assign(r.url);return}
           toast(r.status==="paid"?"Оплата подтверждена":r.error==="payment_canceled"?"Платёж отменён. Можно оплатить заново.":r.ok?"Пока ждём подтверждения ЮКассы":"Не удалось получить платёж. Обнови страницу или напиши в поддержку.");
@@ -434,7 +436,8 @@
       else{
         if(ready&&o.price>0&&(await paymentOptions)?.yookassa){
           const terms=el("a","hint","Условия оплаты и возврата");terms.href="https://newrabota.site/requisites.html#terms";terms.target="_blank";terms.rel="noopener";terms.style.display="block";card.append(terms);
-          action((o.online?"Продолжить оплату":"Оплатить через ЮКассу")+" · "+o.price+" ₽","shift_create");
+          if(o.online)action("Продолжить оплату · "+o.price+" ₽","shift_create","smart");
+          else {action("Оплатить через ЮKassa · "+o.price+" ₽","shift_create","smart");action("Оплатить по СБП · "+o.price+" ₽","shift_create","sbp");}
         }else card.append(el("p","hint",!ready?"Оплата откроется после подтверждения выхода кандидата.":o.price?"Онлайн-оплата сейчас недоступна.":"Оплата не требуется."));
         if(o.online){
           action("Проверить оплату","shift_check");
@@ -541,8 +544,7 @@
     if(r.error==="vacancy_unavailable"){toast("Для оплаты нужна одобренная вакансия с действующим сроком публикации.");render();return}
     if(r.error==="cancelled"||r.error==="existing_invoice"){toast(r.error==="cancelled"?"Заказ отменён. Создайте новый заказ.":"Уже есть счёт. Обратитесь в поддержку.");render();return}
     if(r.error==="already_paid"){toast("Заказ уже оплачен ✅");render();return}
-    if(method==="yookassa"){toast(r.status==="invoiced"?"Счёт уже создан. Проверь статус в карточке вакансии.":"Платёж не открыт. Заказ сохранён, повтори оплату в его карточке.");return}
-    if(r.error==="not_configured"||r.error==="net"||(r.code===404&&r.error!=="not_found"))toast(S.pay_info?"Онлайн-оплата скоро заработает. Пока — по реквизитам ниже.":"Онлайн-оплата скоро заработает. Мы пришлём, как оплатить.");
+    if(r.error==="not_configured"||r.error==="net"||(r.code===404&&r.error!=="not_found"))toast("ЮKassa временно недоступна. Заказ сохранён — попробуй ещё раз позже.");
     else toast("Не получилось открыть оплату, попробуй ещё раз или выбери другой способ.");
   }
   // вернулись со страницы оплаты: сверяю заказ с Platega (если уведомление ещё не дошло)
@@ -584,7 +586,7 @@
     d.append(el("label",null,"Куда отправить чек"),choice,email,ci);f.append(d);
     const err=el("p","err");err.hidden=true;f.append(err);
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();const s=el("button","btn btn-primary","Заказать");s.type="submit";row.append(c,s);f.append(row);
-    const direct=()=>["top7","urgent"].includes(pick);
+    const direct=()=>["top7","urgent","verify","business"].includes(pick);
     function refreshPay(){person.hidden=!direct();person.style.display=direct()?"flex":"none";s.textContent=direct()?"Перейти к оплате":"Заказать"}
     list.addEventListener("change",refreshPay);refreshPay();
     f.addEventListener("submit",async e=>{e.preventDefault();
@@ -598,8 +600,16 @@
         const order=data[0];sh.remove();
         const price=S.prices?.[pick]??PDEF[pick];
         if(Number(order.price)!==Number(price)){toast("Цена изменилась. Проверь заказ в кабинете.");render();return}
-        await payNow(order,v.id,k,"yookassa",null);
-        if(!ls.get("nr-pay",null)||ls.get("nr-pay",null)?.order!==order.id)render();
+        const ps=el("div","sheet"),pf=el("div","form");
+        pf.append(el("h2",null,"Выбери способ оплаты"),el("p","hint full","Заказ создан. Можно оплатить обычным способом через ЮKassa или отдельно выбрать СБП."));
+        const row=el("div","row");
+        const smart=el("button","btn btn-primary","Оплатить через ЮKassa · "+order.price+" ₽");smart.type="button";
+        const sbp=el("button","btn btn-ghost","Оплатить по СБП · "+order.price+" ₽");sbp.type="button";
+        const cancel=el("button","btn btn-ghost","Позже");cancel.type="button";cancel.onclick=()=>{ps.remove();render()};
+        smart.onclick=()=>{ps.remove();payNow(order,v.id,k,"smart",smart)};
+        sbp.onclick=()=>{ps.remove();payNow(order,v.id,k,"sbp",sbp)};
+        row.append(smart,sbp,cancel);pf.append(row);ps.append(pf);document.body.append(ps);
+        ps.addEventListener("click",ev=>{if(ev.target===ps){ps.remove();render()}});
         return;
       }
       sh.remove();toast("Заказ принят! Номер "+data[0].id.slice(0,8)+". Оплатить можно ниже, в карточке вакансии.");render()});

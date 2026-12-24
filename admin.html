@@ -310,7 +310,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       </details>
       <div class="tools"><div class="group" id="ordtabs"><button class="chip" type="button" data-o="new" aria-pressed="true">новые</button><button class="chip" type="button" data-o="invoiced" aria-pressed="false">ждут оплаты</button><button class="chip" type="button" data-o="receipts" aria-pressed="false">Нужен чек</button><button class="chip" type="button" data-o="paid" aria-pressed="false">оплачены</button><button class="chip" type="button" data-o="cancelled" aria-pressed="false">отменены</button></div>
         <div class="group" id="ordkind"><button class="chip" type="button" data-k="all" aria-pressed="true">все</button><button class="chip" type="button" data-k="shift" aria-pressed="false">смены под ключ</button><button class="chip" type="button" data-k="promo" aria-pressed="false">продвижение</button></div><span class="status" id="ordstatus"></span></div>
-      <p class="help"><b>Смена под ключ:</b> найди человека → «Кандидат подтвердил» → «Ждут оплаты» → «Ссылка ЮКассы». Оплата также доступна в кабинете заказчика. Статус обновится автоматически. Оформи чек в «Мой налог» и добавь ссылку в «Нужен чек». Каждый день смены — отдельный заказ. Если человек нужен и завтра — «Продлить на завтра». Ставку работнику бизнес платит ему сам, не тебе.<br><b>Продвижение:</b> пришли, как оплатить, получи деньги, нажми «Оплачено» — услуга включится сама.</p>
+      <p class="help"><b>Смена под ключ:</b> найди человека → «Кандидат подтвердил» → заказчик автоматически получает способы оплаты в кабинете → оплата картой или по СБП. Для заказчика без кабинета ссылка остаётся доступна модератору. Статус обновится автоматически. Оформи чек в «Мой налог» и добавь ссылку в «Нужен чек». Каждый день смены — отдельный заказ. Если человек нужен и завтра — «Продлить на завтра». Ставку работнику бизнес платит ему сам, не тебе.<br><b>Продвижение:</b> пришли, как оплатить, получи деньги, нажми «Оплачено» — услуга включится сама.</p>
       <div class="list" id="ordlist"></div>
     </section>
 
@@ -959,7 +959,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     if(o.status==="paid")c.append(el("p","desc","✅ Оплачено · "+rub(o.price)));
     if(found&&o.status!=="paid"&&o.status!=="cancelled"&&o.price>0){
       c.append(el("p","desc",yoo?"Счёт ЮКассы выставлен. Подтверждение автоматическое.":o.employer_id?"Оплата открыта в кабинете работодателя → Смены и записи.":"Заявка без кабинета. Передайте заказчику ссылку на оплату."));
-      mk("Ссылка ЮКассы · "+rub(o.price),"ok",async()=>{
+      if(!o.employer_id)mk("Ссылка ЮКассы · "+rub(o.price),"ok",async()=>{
         const {data:r,error}=await sb.functions.invoke("pay",{body:{action:"admin_shift_link",order:o.id}});
         if(r?.url){try{await navigator.clipboard.writeText(r.url);toast("Ссылка на оплату скопирована")}catch{prompt("Скопируйте ссылку",r.url)}}
         else toast(r?.status==="paid"?"Оплачено":r?.error==="payment_canceled"?"Платёж отменён. Запроси ссылку снова.":error?"Не удалось открыть счёт":"Проверь статус в ЮКассе");
