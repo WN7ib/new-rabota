@@ -46,9 +46,9 @@
   <a class="biz-strip" href="business.html#shift" style="text-decoration:none"><span>⚡ <b>Нужен человек на смену?</b> Закажите «Смену под ключ»: найдём, подтвердим выход, заменим бесплатно.</span><span class="go">Заказать →</span></a>
   <div id="acc"></div>
   <div class="tabs" id="tabs" hidden>
-    <button class="chip" type="button" data-t="vac" aria-pressed="true">Вакансии</button>
+    <button class="chip" type="button" data-t="vac" aria-pressed="true">Мои вакансии</button>
     <button class="chip" type="button" data-t="apps">Анкеты</button>
-    <button class="chip" type="button" data-t="shifts">Смены и записи</button>
+    <button class="chip" type="button" data-t="shifts">Мои заказы смен</button>
   </div>
   <div class="cab" id="cab"></div>
   <div class="panel" style="margin-top:18px">
@@ -115,7 +115,7 @@
   function acceptAccess(r,session){
     if(session!==T||ls.get("nr-emp","")!==T)return false;
     if(!session&&/^[a-f0-9]{64}$/.test(r.token)){
-      T=r.token;ls.set("nr-emp",T);TAB="vac";toast("Вход выполнен");return true;
+      T=r.token;ls.set("nr-emp",T);TAB=location.hash.startsWith("#shift")?"shifts":"vac";toast("Вход выполнен");return true;
     }
     if(session&&r.linked){toast("Способ входа добавлен");return true}
     return false;
@@ -239,6 +239,7 @@
     cab.textContent="";
     if(!sb){cab.append(el("div","empty","Сайт не подключён к базе."));return}
     const logged=await account();
+    if(!logged&&TAB==="shifts"){cab.append(el("p","hint","Войди в кабинет выше, чтобы увидеть свои заказы и оплатить их."));return;}
     if(logged&&TAB==="apps")return renderApps();
     if(logged&&TAB==="shifts")return renderShifts();
     if(logged){const shortcut=el("button","btn btn-ghost","Смены под ключ · заказы и оплата");shortcut.onclick=()=>{TAB="shifts";render()};cab.append(shortcut)}
@@ -546,7 +547,7 @@
     if(r.error==="cancelled"||r.error==="existing_invoice"){toast(r.error==="cancelled"?"Заказ отменён. Создайте новый заказ.":"Уже есть счёт. Обратитесь в поддержку.");render();return}
     if(r.error==="already_paid"){toast("Заказ уже оплачен ✅");render();return}
     if(r.error==="not_configured"||r.error==="net"||(r.code===404&&r.error!=="not_found"))toast("ЮKassa временно недоступна. Заказ сохранён — попробуй ещё раз позже.");
-    else toast("Не получилось открыть оплату, попробуй ещё раз или выбери другой способ.");
+    else toast("Не удалось открыть оплату. Код ошибки: "+(r.error||r.code||"unknown")+". Заказ сохранён.");
   }
   // вернулись со страницы оплаты: сверяю заказ с Platega (если уведомление ещё не дошло)
   (async()=>{const m=location.hash.match(/(paid|payfail)=([0-9a-f-]{36})/i);if(!m)return;history.replaceState(null,"",location.pathname);
@@ -563,7 +564,7 @@
   }
   function promote(v,k){
     const sh=el("div","sheet"),f=el("form","form");f.noValidate=true;
-    f.append(el("h2",null,"Продвинуть «"+v.title+"»"),el("p","hint full","«В топ» и «Срочно» можно оплатить картой или по СБП как физическое лицо. Для остальных услуг свяжись с поддержкой."));
+    f.append(el("h2",null,"Продвинуть «"+v.title+"»"),el("p","hint full","Выбери услугу. После оформления откроется выбор оплаты через ЮKassa или СБП."));
     let pick="top7";const list=el("div","full");list.style.cssText="display:flex;flex-direction:column;gap:8px";
     Object.keys(PROD).forEach(p=>{const price=(S.prices&&S.prices[p]!=null)?S.prices[p]:PDEF[p];const lab=el("label","check");lab.style.alignItems="flex-start";
       const r=document.createElement("input");r.type="radio";r.name="prod";r.value=p;r.checked=p===pick;r.onchange=()=>pick=p;
@@ -632,7 +633,7 @@
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();const s=el("button","btn btn-primary","Сохранить и отправить");s.type="submit";row.append(c,s);f.append(row);
     f.addEventListener("submit",async e=>{e.preventDefault();
       const p={title:title.value.trim(),company:company.value.trim(),city:city.value.trim(),pay:pay.value.trim(),type:type.value,age_min:+age.value,remote:remote.checked,description:desc.value.trim(),contact:contact.value.trim()};
-      if(p.title.length<2||p.contact.length<3||(!p.city&&!p.remote)){err.textContent="Заполни должность, город (или «удалённо») и контакт.";err.hidden=false;return}
+      if(p.title.length<3||!/[а-яёa-z]{3}/i.test(p.title)||!(/^(?:\+?\d[\d ()-]{8,18}\d|@[a-z0-9_]{5,32}|[^\s@]+@[^\s@]+\.[^\s@]+)$/i.test(p.contact))||(!p.city&&!p.remote)){err.textContent="Заполни должность, город (или «удалённо») и контакт.";err.hidden=false;return}
       s.disabled=true;const {error}=await sb.rpc("my_vacancy_update",{vid:v.id,k:k,p});s.disabled=false;
       if(error){err.textContent="Не сохранилось. Попробуй ещё раз.";err.hidden=false;return}
       sh.remove();toast("Сохранено. Вакансия снова на проверке");render()});
