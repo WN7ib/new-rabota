@@ -529,7 +529,7 @@
   const PDEF={top7:529,urgent:799,verify:1599,business:2099};
   const PDESC={top7:"Вакансия закреплена вверху списка 7 дней.",urgent:"Закрепление на 3 дня, повторный пост в Telegram-канале и рассылка подписчикам города.",verify:"Проверим компанию и поставим значок доверия — на него откликаются чаще.",business:"Значок ✓ и закрепление на 14 дней, приоритетная проверка."};
   let S={};
-  // ═════════ онлайн-оплата (Platega, СБП/карта): ключи только на сервере, в функции pay ═════════
+  // ═════════ онлайн-оплата ЮKassa (обычный способ / СБП); старые счета Platega сверяются на сервере ═════════
   const PAY_FN=NR_CONFIG.supabaseUrl+"/functions/v1/pay";
   async function payCall(body){
     try{const r=await fetch(PAY_FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:NR_CONFIG.supabaseKey,Authorization:"Bearer "+NR_CONFIG.supabaseKey},body:JSON.stringify(body)});
