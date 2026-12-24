@@ -205,7 +205,7 @@ async function adminDiagnostic(req:Request, order?:string) {
     }else provider=[401,403].includes(response.status)?"auth":"unreachable";
   }catch{}
   const passed:string[]=[];
-  for(const product of ["top7","urgent","shift"]){
+  for(const product of ["top7","urgent","verify","business","shift"]){
     const o:any={id:crypto.randomUUID(),vacancy_id:product==="shift"?null:crypto.randomUUID(),price:100,product,status:product==="shift"?"invoiced":"new",shift_status:"confirmed"};
     const p:any={id:crypto.randomUUID(),test:false,status:"pending",paid:false,recipient:{account_id:shop},
       amount:{currency:"RUB",value:"100.00"},metadata:{order:o.id,vid:o.vacancy_id??"shift",product},
