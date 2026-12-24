@@ -102,7 +102,7 @@ const shop = Deno.env.get("YOOKASSA_SHOP_ID")?.trim() || "1570229";
 // Секретный ключ читается только из Supabase Edge Function Secrets.
 const secret = (Deno.env.get("YOOKASSA_SECRET_KEY") || Deno.env.get("YOOKASSA_LIVE_KEY_1570229") || "").trim();
 const enabled = !!secret?.startsWith("live_") && Deno.env.get("YOOKASSA_DISABLED") !== "yes";
-const promo = (o:any) => ["top7","urgent"].includes(o.product);
+const promo = (o:any) => ["top7","urgent","verify","business"].includes(o.product);
 const isYoo = (o:any) => String(o.pay_tx).startsWith("yk:");
 const shiftReady=(o:any)=>o.product==="shift" && !o.vacancy_id && ["confirmed","replaced","done"].includes(o.shift_status);
 const shiftFields="id,product,price,status,shift_status,vacancy_id,pay_tx,employer_id";
@@ -279,6 +279,7 @@ Deno.serve(async (req) => {
     if (!v || v.status!=="approved" || (v.expires_at && v.expires_at<new Date().toISOString().slice(0,10)))
       return json({error:"vacancy_unavailable"},409);
   }
+  if (promo(o) && !isYoo(o) && !enabled && !o.pay_tx) return json({error:"not_configured"},503);
   if (isYoo(o) || (enabled && promo(o) && !o.pay_tx)) {
     if (!["create","check"].includes(b.action)) return json({error:"action"},400);
     const origin=req.headers.get("origin")||"";
