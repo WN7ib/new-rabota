@@ -57,7 +57,11 @@ summary{cursor:pointer;font-weight:600}
 .nr-menu{position:relative}
 .nr-menu nav{position:absolute;right:0;top:120%;z-index:50;background:var(--surface);color:var(--ink);width:210px;display:grid;padding:10px;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 35px #0002}
 .nr-menu nav>*{color:inherit;text-decoration:none;padding:9px;text-align:left;background:none;border:none;font:inherit;cursor:pointer}
-.nr-cab{color:inherit;font-weight:600;font-size:14px;text-decoration:none}
+.top .nr-cab{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:46px;padding:11px 19px;border-radius:15px;background:#ffdb39;color:#102342;font-size:16px;font-weight:800;text-decoration:none;box-shadow:0 3px 0 #c99208,0 6px 16px #00163433;line-height:1.25;text-align:center}
+.top .nr-cab:hover{background:#ffe875}
+.top .nr-cab:focus-visible{outline:3px solid white;outline-offset:4px}
+.top .nr-cab:active{transform:translateY(2px);box-shadow:0 1px 0 #c99208}
+@media(max-width:600px){.top .nr-cab{width:100%;order:-1;margin-bottom:6px}.top .nr-row:has(.nr-cab){justify-content:center;gap:10px}}
 #tagline{font-size:clamp(22px,4vw,30px);margin:22px 0 12px}
 #searchForm{margin:0;padding:15px;gap:12px;border-radius:18px}
 #moreFilters{margin:12px 0 4px;font-size:15px}
@@ -70,7 +74,7 @@ summary{cursor:pointer;font-weight:600}
 #main .empty h3{font-size:19px}#main .empty p{font-size:15px}#main .empty a{text-decoration:none}
 #main .meta{margin:0 0 10px}#main .meta strong{color:var(--ink);font-size:19px}
 #main .card:not(.open) .actions>*:not(:first-child):not(.link):not(.fav){display:none}
-@media(max-width:600px){#searchForm{display:grid;grid-template-columns:1fr;gap:8px}#searchForm input:not([type=checkbox]){padding:10px;font-size:16px}#main{grid-template-columns:minmax(0,1fr);gap:16px}.nr-cab{font-size:13px}.modes button{padding:7px 9px}.foot .wrap{font-size:13px}}
+@media(max-width:600px){#searchForm{display:grid;grid-template-columns:1fr;gap:8px}#searchForm input:not([type=checkbox]){padding:10px;font-size:16px}#main{grid-template-columns:minmax(0,1fr);gap:16px}.modes button{padding:7px 9px}.foot .wrap{font-size:13px}}
 </style>
 <script>window.addEventListener("beforeinstallprompt",e=>e.preventDefault())</script>
 </head>
