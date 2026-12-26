@@ -332,6 +332,7 @@
             box.append(pr,el("p","hint","Выбери обычную оплату ЮKassa или отдельную оплату по СБП. Чек будет доступен в карточке заказа."));continue;
           }
         }
+      }
     }
   }
 
@@ -533,7 +534,7 @@
   // ═════════ онлайн-оплата ЮKassa (обычный способ / СБП); старые счета Platega сверяются на сервере ═════════
   const PAY_FN=NR_CONFIG.supabaseUrl+"/functions/v1/pay";
   async function payCall(body){
-    try{const r=await fetch(PAY_FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:NR_CONFIG.supabaseKey,Authorization:"Bearer "+NR_CONFIG.supabaseKey},body:JSON.stringify(body)});
+    try{const r=await fetch(PAY_FN,{method:"POST",headers:{"Content-Type":"application/json",apikey:NR_CONFIG.supabaseKey,Authorization:"Bearer "+NR_CONFIG.supabaseKey},body:JSON.stringify(body),signal:AbortSignal.timeout(25000)});
       let j={};try{j=await r.json()}catch(e){}return {ok:r.ok,code:r.status,...j}}catch(e){return {ok:false,code:0,error:"net"}}
   }
   var paymentOptions=payCall({action:"options"});
@@ -581,7 +582,7 @@
     const choice=el("select");choice.setAttribute("aria-label","Куда отправить чек");
     choice.append(new Option("На электронную почту","mail"),new Option("По телефону или в Telegram","other"));
     if(!nrReceiptEmail(ci.value.trim()))choice.value="other";
-    else ci.value="";
+    else {email.value=ci.value.trim();ci.value=""}
     const changeContact=()=>{const mail=choice.value==="mail";email.hidden=!mail;ci.hidden=mail;ci.style.display=mail?"none":"block";email.style.display=mail?"block":"none"};
     choice.onchange=changeContact;changeContact();
     email.setAttribute("aria-label","Email для чека");ci.setAttribute("aria-label","Контакт для чека");
@@ -608,8 +609,8 @@
         const smart=el("button","btn btn-primary","Оплатить через ЮKassa · "+order.price+" ₽");smart.type="button";
         const sbp=el("button","btn btn-ghost","Оплатить по СБП · "+order.price+" ₽");sbp.type="button";
         const cancel=el("button","btn btn-ghost","Позже");cancel.type="button";cancel.onclick=()=>{ps.remove();render()};
-        smart.onclick=()=>{ps.remove();payNow(order,v.id,k,"smart",smart)};
-        sbp.onclick=()=>{ps.remove();payNow(order,v.id,k,"sbp",sbp)};
+        smart.onclick=()=>{ps.remove();payNow(order,v.id,k,"smart",smart).then(()=>render())};
+        sbp.onclick=()=>{ps.remove();payNow(order,v.id,k,"sbp",sbp).then(()=>render())};
         row.append(smart,sbp,cancel);pf.append(row);ps.append(pf);document.body.append(ps);
         ps.addEventListener("click",ev=>{if(ev.target===ps){ps.remove();render()}});
         return;
