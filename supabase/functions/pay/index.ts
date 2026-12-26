@@ -276,10 +276,10 @@ Deno.serve(async (req) => {
   }
   // Never interrupt reconciliation or receipt retrieval after a vacancy closes.
   if (b.action==="create" && promo(o) && ["new","invoiced"].includes(o.status)) {
-    const rows=await db("GET","vacancies?select=id,status,expires_at&id=eq."+o.vacancy_id);
+    const rows=await db("GET","vacancies?select=id,status,expires_at,age_min&id=eq."+o.vacancy_id);
     if (!rows) return json({error:"retry"},503);
     const v=rows[0];
-    if (!v || (o.product==="listing" ? (v.status!=="awaiting_payment" || o.price!==500) : (v.status!=="approved" || (v.expires_at && v.expires_at<new Date().toISOString().slice(0,10)))))
+    if (!v || (o.product==="listing" ? (v.status!=="awaiting_payment" || o.price!==(v.age_min===18?800:[14,16].includes(v.age_min)?500:0)) : (v.status!=="approved" || (v.expires_at && v.expires_at<new Date().toISOString().slice(0,10)))))
       return json({error:"vacancy_unavailable"},409);
   }
   if (promo(o) && !isYoo(o) && !enabled && !o.pay_tx) return json({error:"not_configured"},503);
