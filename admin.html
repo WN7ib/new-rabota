@@ -546,7 +546,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       const ct=el("div","contact");ct.append(el("span","lbl","Контакт"),el("code",null,v.contact));c.append(ct);
       const a=el("div","row-actions");
       const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
-      if(!["approved","awaiting_payment"].includes(v.status))mk("Одобрить","ok",async()=>{const r=await sb.from("vacancies").update({status:"approved"}).eq("id",v.id).select("status").single();toast(r.error?"Не удалось одобрить":r.data.status==="awaiting_payment"?"Одобрено. Ждём 500 ₽ от работодателя":"Опубликовано");loadList()});
+      if(!["approved","awaiting_payment"].includes(v.status))mk("Одобрить","ok",async()=>{const r=await sb.from("vacancies").update({status:"approved"}).eq("id",v.id).select("status").single();toast(r.error?"Не удалось одобрить":r.data.status==="awaiting_payment"?"Одобрено. Ждём "+(Number(v.age_min)===18?800:500)+" ₽ от работодателя":"Опубликовано");loadList()});
       if(v.status!=="rejected")mk("Отклонить","btn-ghost",()=>patch(v.id,{status:"rejected"},"Отклонено"));
       if(v.status!=="pending")mk("На проверку","btn-ghost",()=>patch(v.id,{status:"pending"},"Возвращено на проверку"));
       mk("Изменить","btn-ghost",()=>openEd(v));
@@ -826,7 +826,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       const {data,error}=await sb.functions.invoke("pay",{body:{action:"admin_diagnostic"}});
       if(error||!Array.isArray(data?.passed))throw Error();
       const state={ready:"ЮКасса подтвердила активный магазин",check:"Проверьте статус и номер магазина",auth:"ЮКасса отклонила доступ магазина",unreachable:"ЮКасса не подтвердила статус. Повторите позже."};
-      out.textContent=[state[data.provider]||"Статус неизвестен",...["top7","urgent","verify","business","shift"].map(k=>"Имитация «"+PROD[k]+"» — "+(data.passed.includes(k)?"пройдена":"ошибка")),"Тестируются пять типов заказов, проверка суммы и повторное подтверждение. СБП включён в API-запрос; реальное списание, доставка webhook и выдача чека этой проверкой не выполняются."].join("\n");
+      out.textContent=[state[data.provider]||"Статус неизвестен",...["listing","top7","urgent","verify","business","shift"].map(k=>"Имитация «"+PROD[k]+"» — "+(data.passed.includes(k)?"пройдена":"ошибка")),"Тестируются шесть типов заказов, проверка суммы и повторное подтверждение. СБП включён в API-запрос; реальное списание, доставка webhook и выдача чека этой проверкой не выполняются."].join("\n");
     }catch{out.textContent="Проверка недоступна. Проверьте вход администратора и настройки оплаты."}
     finally{this.disabled=false}
   };
