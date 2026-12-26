@@ -128,7 +128,7 @@ async function shiftAccess(b:any){
 async function yoo(id:string, order?:any, site="https://newrabota.site", method="smart") {
   if (!shop || !secret || !secret.startsWith("live_")) throw Error("configuration");
   const headers:Record<string,string> = {Authorization:"Basic "+btoa(shop+":"+secret),"Content-Type":"application/json"};
-  if (order) headers["Idempotence-Key"] = (order.product==="shift"?"shift-":"promo-")+order.id+"-"+method+(order.pay_tx?.startsWith("retry:")?"-"+order.pay_tx.slice(6,22):"");
+  if (order) headers["Idempotence-Key"] = (order.product==="shift"?"shift-":"promo-")+order.id+"-"+method+(order.pay_tx?.startsWith("retry:")?"-"+order.pay_tx.slice(6,18):"");
   const r = await fetch("https://api.yookassa.ru/v3/payments"+(order?"":"/"+id), {
     method:order?"POST":"GET", headers, redirect:"error", signal:AbortSignal.timeout(12000),
     body:order?JSON.stringify({
@@ -148,7 +148,7 @@ async function processYoo(o:any, create:boolean, site?:string, io={yoo,db,notify
   if (o.status==="paid" || o.status==="cancelled") return json({status:o.status,error:o.status==="paid"?"already_paid":"cancelled"});
   if(shift && create && (!enabled || !shiftReady(o)))return json({error:"not_ready"},409);
   const retry=shift&&/^retry:[0-9a-f-]{36}$/.test(o.pay_tx||"");
-  const fresh = (!o.pay_tx||retry) && (o.status==="new" || (shift&&o.status==="invoiced"));
+  const fresh = (!o.pay_tx||retry) && (o.status==="new" || o.status==="invoiced");
   if (fresh && !create) return json({status:o.status});
   const id = fresh?"":String(o.pay_tx).slice(3);
   if (!fresh && (!isYoo(o)||!UUID.test(id)||o.status!=="invoiced")) return json({error:"conflict"},409);
