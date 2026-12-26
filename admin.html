@@ -244,6 +244,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       <div class="tools">
         <div class="group" id="tabs">
           <button class="chip" type="button" data-s="pending" aria-pressed="true">на проверке</button>
+          <button class="chip" type="button" data-s="awaiting_payment" aria-pressed="false">ждут оплаты</button>
           <button class="chip" type="button" data-s="approved" aria-pressed="false">на сайте</button>
           <button class="chip" type="button" data-s="rejected" aria-pressed="false">отклонённые</button>
           <button class="chip" type="button" data-s="closed" aria-pressed="false">закрыты работодателем</button>
@@ -500,7 +501,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     countBadges();
     if(error){toast("Не удалось загрузить статистику");return}
     st.all=data;
-    const c={pending:0,approved:0,rejected:0};data.forEach(v=>c[v.status]++);
+    const c={pending:0,approved:0,rejected:0,awaiting_payment:0};data.forEach(v=>c[v.status]++);
     $("#s-pending").textContent=c.pending;$("#s-approved").textContent=c.approved;
     $("#s-clicks").textContent=data.reduce((n,v)=>n+(v.clicks||0),0);
     const week=Date.now()-7*864e5;$("#s-week").textContent="за 7 дней: "+data.filter(v=>new Date(v.created_at)>week).length;
@@ -545,7 +546,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       const ct=el("div","contact");ct.append(el("span","lbl","Контакт"),el("code",null,v.contact));c.append(ct);
       const a=el("div","row-actions");
       const mk=(t,cls,fn)=>{const b=el("button","btn btn-sm "+cls,t);b.type="button";b.onclick=fn;a.append(b)};
-      if(v.status!=="approved")mk("Опубликовать","ok",()=>patch(v.id,{status:"approved"},"Опубликовано"));
+      if(!["approved","awaiting_payment"].includes(v.status))mk("Одобрить","ok",async()=>{const r=await sb.from("vacancies").update({status:"approved"}).eq("id",v.id).select("status").single();toast(r.error?"Не удалось одобрить":r.data.status==="awaiting_payment"?"Одобрено. Ждём 500 ₽ от работодателя":"Опубликовано");loadList()});
       if(v.status!=="rejected")mk("Отклонить","btn-ghost",()=>patch(v.id,{status:"rejected"},"Отклонено"));
       if(v.status!=="pending")mk("На проверку","btn-ghost",()=>patch(v.id,{status:"pending"},"Возвращено на проверку"));
       mk("Изменить","btn-ghost",()=>openEd(v));
@@ -791,7 +792,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
   }
 
   // заказы продвижения
-  const PROD={top7:"В топ на 7 дней",urgent:"Срочно + пост в канале",verify:"Проверка ✓ на год",business:"Бизнес на месяц",shift:"Смена под ключ"};
+  const PROD={listing:"Публикация на 30 дней",top7:"В топ на 7 дней",urgent:"Срочно + пост в канале",verify:"Проверка ✓ на год",business:"Бизнес на месяц",shift:"Смена под ключ"};
   const SHT={hourly:"обычная смена",split:"сплит 4+4 — два человека по половине смены",task:"разовая задача (ГПХ / самозанятый), оплата за результат",adult:"полная смена, только 18+"};
   const SHST={search:"🔎 ищем человека",confirmed:"🤝 кандидат подтвердил выход",done:"✅ отработал",no_show:"⚠️ не вышел — нужна замена",replaced:"🔁 замена вышла",cancelled:"✖ отменена"};
   let otab="new",okind="all";
@@ -883,9 +884,9 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       const set=async s=>{const {error}=await sb.from("orders").update({status:s}).eq("id",o.id);toast(error?"Не сохранилось":s==="paid"?"Оплачено — услуга включена":"Сохранено");loadOrders();countBadges()};
       const yoo=String(o.pay_tx||"").startsWith("yk:");
       attachReceipt(o,c,a,mk,yoo);
-      if(!yoo&&o.status==="new")mk("Отправил, как оплатить","btn-ghost",()=>set("invoiced"));
-      if(!yoo&&o.status!=="paid")mk("✅ Оплачено","ok",()=>set("paid"));
-      if(!yoo&&o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>set("cancelled"));
+      if(o.product!=="listing"&&!yoo&&o.status==="new")mk("Отправил, как оплатить","btn-ghost",()=>set("invoiced"));
+      if(o.product!=="listing"&&!yoo&&o.status!=="paid")mk("✅ Оплачено","ok",()=>set("paid"));
+      if(o.product!=="listing"&&!yoo&&o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>set("cancelled"));
       mk("Открыть вакансию","btn-ghost",()=>window.open("vacancy.html?id="+o.vacancy_id,"_blank"));
       c.append(a);list.append(c);
     }
@@ -898,7 +899,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
           const receipt=el("a","btn btn-sm btn-ghost","Открыть чек ФНС");
           receipt.href=o.npd_receipt_url;receipt.target="_blank";receipt.rel="noopener noreferrer";a.append(receipt);nrMailActions(a,o,o.npd_receipt_url);
         }else{
-          const service=(o.product==="shift"?"":"Продвижение вакансии · ")+PROD[o.product]+" · заказ "+o.id.slice(0,8);
+          const service=(["shift","listing"].includes(o.product)?"":"Продвижение вакансии · ")+PROD[o.product]+" · заказ "+o.id.slice(0,8);
           const date=o.paid_at?new Date(o.paid_at).toLocaleString("ru-RU",{timeZone:"Europe/Saratov"}):"уточните в ЮКассе";
           const note=el("p","desc","Для «Моего налога» · "+service+" · "+rub(o.price)+" до вычета комиссии. Подтверждение в системе (Саратов) — "+date+". Сверьте дату расчёта и тип покупателя. Проверьте, нет ли уже чека. После выдачи передайте чек покупателю.");
           c.append(note);
@@ -983,7 +984,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
       if(error){toast("Не получилось: "+error.message);return}
       upd({admin_note:((o.admin_note?o.admin_note+"\n":"")+"Опубликовано: events.html#e-"+data.id).slice(0,600)},"Опубликовано в «Мероприятиях»")});
     mk("Заметка","btn-ghost",()=>{const t=prompt("Заметка для себя",o.admin_note||"");if(t!==null)upd({admin_note:t.trim().slice(0,600)||null})});
-    if(!yoo&&o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>{if(confirm("Отменить смену?"))upd({status:"cancelled",shift_status:"cancelled"})});
+    if(o.product!=="listing"&&!yoo&&o.status!=="cancelled"&&o.status!=="paid")mk("Отменить","btn-ghost",()=>{if(confirm("Отменить смену?"))upd({status:"cancelled",shift_status:"cancelled"})});
     c.append(a);return c;
   }
 
