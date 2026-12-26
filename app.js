@@ -135,7 +135,7 @@
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();row.append(c);f.append(row);
     sh.append(f);document.body.append(sh);sh.addEventListener("click",e=>{if(e.target===sh)sh.remove()});
   }
-  $("#openForm").onclick=openForm;$("#cancelForm").onclick=closeForm;
+  $("#openForm").onclick=chooseForm;$("#cancelForm").onclick=closeForm;
   sheet.addEventListener("click",e=>{if(e.target===sheet)closeForm()});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sheet.hidden)closeForm()});
   $("#vacForm").addEventListener("submit",async e=>{
@@ -226,7 +226,7 @@
   $("#drone").onclick=()=>openPanel(!panelOpen);$("#newiClose").onclick=()=>openPanel(false);
   // стартовый выбор режима
   $("#gOff").onclick=()=>{ls.set("nr-chosen",1);$("#gate").hidden=true;setMode("off")};
-  $("#gNewi").onclick=()=>{ls.set("nr-chosen",1);$("#gate").hidden=true;setMode("newi",true);try{$("#droneBadge").hidden=false}catch(_){}};
+  $("#gNewi").onclick=()=>{ls.set("nr-chosen",1);$("#gate").hidden=true;setMode("newi",false,true);try{$("#droneBadge").hidden=false}catch(_){}};
   {const h=$("#droneHint");if(h)h.onclick=()=>openPanel(true)}
 
   // ═════════ озвучка ═════════
@@ -411,10 +411,10 @@
   $("#askForm").addEventListener("submit",e=>{e.preventDefault();const i=$("#askInput");userSays(i.value);i.value=""});
 
   if(location.hash==="#add"){ls.set("nr-chosen",1);setMode(ls.get("nr-mode","off"));setTimeout(openForm,300)}
-  if(location.hash==="#post"){ls.set("nr-chosen",1);setMode(ls.get("nr-mode","off"));setTimeout(chooseForm,300)}
+  else if(location.hash==="#post"){ls.set("nr-chosen",1);setMode(ls.get("nr-mode","off"));setTimeout(chooseForm,300)}
   else if(location.hash==="#newi"){ls.set("nr-chosen",1);setMode("newi",true)}
   else if(ls.get("nr-chosen",0)){setMode(ls.get("nr-mode","off"))}
-  else{setMode(ls.get("nr-mode","off"))}
+  else{setMode("off");$("#gate").hidden=false}
   load();
 })();
 
