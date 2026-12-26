@@ -254,7 +254,7 @@ summary+*{margin-top:12px}
     const logged=await account();
     if(location.hash==="#post"){
       if(logged){location.replace("./#add");return}
-      cab.append(el("p","hint","Войдите или зарегистрируйтесь для подачи вакансии. Первая одобренная вакансия бесплатна, следующие — по 500 ₽ за 30 дней."));return
+      cab.append(el("p","hint","Войдите или зарегистрируйтесь для подачи вакансии. Первая одобренная вакансия бесплатна, далее за 30 дней — 500 ₽ для 14+ и 16+, 800 ₽ для 18+."));return
     }
     document.getElementById("bylink").hidden=logged&&TAB!=="vac";
     if(!logged&&TAB==="shifts"){cab.append(el("p","hint","Войди в кабинет выше, чтобы увидеть свои заказы и оплатить их."));return;}
@@ -306,7 +306,7 @@ summary+*{margin-top:12px}
         const {error:e}=await sb.rpc("my_vacancy_close",{vid:v.id,k:it.k});toast(e?"Не получилось":"Вакансия закрыта и убрана с сайта");render()});
       b("Скопировать личную ссылку","btn-ghost",()=>NR.copy(new URL("cabinet.html#v="+v.id+"."+it.k,location.href).href));
       // платное продвижение — только когда Никита включит его в админке (после «Мой налог», 27.11); до этого всё бесплатно
-      if(v.status==="awaiting_payment")box.append(el("p",null,"Вакансия прошла проверку. После оплаты 500 ₽ она появится на сайте на 30 дней."));
+      if(v.status==="awaiting_payment")box.append(el("p",null,"Вакансия с "+v.age_min+" лет прошла проверку. После оплаты появится на сайте на 30 дней."));
       if(S.paid_on===true&&v.status==="approved"&&!/^\s*\d+\s*$/.test(v.title)){const pb=b("🚀 Продвинуть","btn-primary",()=>promote(v,it.k));a.prepend(pb)}
       // шаг 31–32: «🔥 Срочно нужен человек» — бот расскажет всем в Telegram, с итоговой оплатой за смену
       if(v.status==="approved"){const ub=b("🔥 Срочно нужен человек","btn-primary",()=>urgentForm(v,it.k));a.prepend(ub)}
@@ -348,10 +348,10 @@ summary+*{margin-top:12px}
               sbp.onclick=()=>payNow(o,v.id,it.k,"sbp",sbp);
               if(/^\s*\d+\s*$/.test(v.title))pr.append(el("span","hint","Перед оплатой исправьте название вакансии."));else if(o.product==="listing"&&v.status==="awaiting_payment"){
                 const terms=el("a","hint","Условия оплаты и возврата");terms.href="requisites.html#terms";terms.target="_blank";terms.rel="noopener";
-                const start=async(method,btn)=>{if(!confirm("Оплачиваю как физическое лицо 500 ₽ за 30 дней публикации и принимаю условия. Перейти к оплате?"))return;
+                const start=async(method,btn)=>{if(!confirm("Оплачиваю как физическое лицо "+total+" за 30 дней публикации и принимаю условия. Перейти к оплате?"))return;
                   pay.disabled=sbp.disabled=true;try{await payNow(o,v.id,it.k,method,btn)}finally{pay.disabled=sbp.disabled=false}};
                 pay.onclick=()=>start("smart",pay);sbp.onclick=()=>start("sbp",sbp);
-                if(o.status==="invoiced"){pay.textContent="Продолжить оплату · 500 ₽";pr.append(terms,pay)}else pr.append(terms,pay,sbp);
+                if(o.status==="invoiced"){pay.textContent="Продолжить оплату · "+total;pr.append(terms,pay)}else pr.append(terms,pay,sbp);
               }else if(v.status==="approved")pr.append(pay,sbp);else pr.append(el("span","hint","Ожидайте одобрения действующей вакансии."));
             }else pr.append(el("span","hint","Онлайн-оплата ЮKassa временно недоступна. Попробуйте позже."));
             if(o.status==="invoiced"){
@@ -668,7 +668,12 @@ summary+*{margin-top:12px}
     const inp=(val,max)=>{const i=document.createElement("input");i.type="text";i.maxLength=max;i.value=val||"";return i};
     const title=fld("Должность",inp(v.title,80),true),company=fld("Компания",inp(v.company,60)),city=fld("Город",inp(v.city,40)),pay=fld("Оплата",inp(v.pay,40));
     const type=document.createElement("select");TYPES.forEach(x=>{const o=el("option",null,x);o.value=x;if(x===v.type)o.selected=true;type.append(o)});fld("Тип",type);
-    const age=document.createElement("select");[14,16,18].forEach(x=>{const o=el("option",null,"с "+x+" лет");o.value=x;if(x===v.age_min)o.selected=true;age.append(o)});fld("Возраст",age);
+    const age=document.createElement("select");[14,16,18].forEach(x=>{const o=el("option",null,"с "+x+" лет");o.value=x;if(x===v.age_min)o.selected=true;age.append(o)});fld("Берём с",age);
+    if(v.status==="approved"&&(v.age_min===18||v.age_min===14||v.age_min===16)){
+      sb.rpc("my_orders",{vid:v.id,k}).then(({data})=>{if(data?.some(o=>o.product==="listing"&&o.status==="paid")){
+        for(const opt of age.options)opt.disabled=(+opt.value===18)!==(v.age_min===18);
+        f.append(el("small","full","Для смены тарифа создайте новую вакансию."))}});
+    }
     const rl=el("label","check full");const remote=document.createElement("input");remote.type="checkbox";remote.checked=!!v.remote;rl.append(remote,document.createTextNode(" Можно удалённо"));f.append(rl);
     const desc=document.createElement("textarea");desc.maxLength=1200;desc.value=v.description||"";fld("Описание",desc,true);
     const contact=fld("Контакт для отклика",inp(v.contact,120),true);
@@ -678,7 +683,7 @@ summary+*{margin-top:12px}
       const p={title:title.value.trim(),company:company.value.trim(),city:city.value.trim(),pay:pay.value.trim(),type:type.value,age_min:+age.value,remote:remote.checked,description:desc.value.trim(),contact:contact.value.trim()};
       if(p.title.length<3||!/[а-яёa-z]{3}/i.test(p.title)||!(/^(?:\+?\d[\d ()-]{8,18}\d|@[a-z0-9_]{5,32}|[^\s@]+@[^\s@]+\.[^\s@]+)$/i.test(p.contact))||(!p.city&&!p.remote)){err.textContent="Заполни должность, город (или «удалённо») и контакт.";err.hidden=false;return}
       s.disabled=true;const {error}=await sb.rpc("my_vacancy_update",{vid:v.id,k:k,p});s.disabled=false;
-      if(error){err.textContent="Не сохранилось. Попробуй ещё раз.";err.hidden=false;return}
+      if(error){err.textContent=error.message?.includes("listing fee locked")?"Для смены тарифа создайте новую вакансию.":"Не сохранилось. Попробуй ещё раз.";err.hidden=false;return}
       sh.remove();toast("Сохранено. Вакансия снова на проверке");render()});
     sh.append(f);document.body.append(sh);sh.addEventListener("click",e=>{if(e.target===sh)sh.remove()});
   }
