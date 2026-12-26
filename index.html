@@ -49,38 +49,38 @@
 <link rel="stylesheet" href="newnet-theme.css">
 
 <link rel="canonical" href="https://newrabota.site/">
+<style>
+.top .wrap{display:grid;gap:14px;padding-block:17px;grid-template-columns:1fr}
+.nr-row{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.top .logo{font-size:clamp(23px,4vw,31px);margin:0}
+summary{cursor:pointer;font-weight:600}
+.nr-menu{position:relative}
+.nr-menu nav{position:absolute;right:0;top:120%;z-index:50;background:var(--surface);color:var(--ink);width:210px;display:grid;padding:10px;border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 35px #0002}
+.nr-menu nav>*{color:inherit;text-decoration:none;padding:9px;text-align:left;background:none;border:none;font:inherit;cursor:pointer}
+.nr-cab{color:inherit;font-weight:600;font-size:14px;text-decoration:none}
+#tagline{font-size:clamp(22px,4vw,30px);margin:22px 0 12px}
+#searchForm{margin:0;padding:15px;gap:12px;border-radius:18px}
+#moreFilters{margin:12px 0 4px;font-size:15px}
+#moreFilters summary,.nr-guide,.nr-employer a{color:var(--accent)}
+#main{padding-top:12px}
+#main aside{display:grid;gap:12px;align-content:start}
+#main aside .box{margin:0;padding:18px;border-radius:18px}
+.nr-employer{display:grid;gap:12px}.nr-employer h2{margin:0}.nr-employer a,.nr-guide{text-decoration:none;font-weight:600;font-size:15px}
+#main .empty{padding:20px;text-align:left;border:1px solid var(--line);border-radius:18px}
+#main .empty h3{font-size:19px}#main .empty p{font-size:15px}#main .empty a{text-decoration:none}
+#main .meta{margin:0 0 10px}#main .meta strong{color:var(--ink);font-size:19px}
+#main .card:not(.open) .actions>*:not(:first-child):not(.link):not(.fav){display:none}
+@media(max-width:600px){#searchForm{display:grid;grid-template-columns:1fr;gap:8px}#searchForm input:not([type=checkbox]){padding:10px;font-size:16px}#main{grid-template-columns:minmax(0,1fr);gap:16px}.nr-cab{font-size:13px}.modes button{padding:7px 9px}.foot .wrap{font-size:13px}}
+</style>
+<script>window.addEventListener("beforeinstallprompt",e=>e.preventDefault())</script>
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <div class="brand">
-      <span class="brand-mark"><img src="logo.png?v=2" width="96" height="112" alt=""></span>
-      <div>
-      <h1 class="logo">New<span class="dot">.</span>работа</h1>
-      <p class="tag" id="tagline">Работа, подработка и стажировки для молодёжи от 14 лет. Вакансии по всей России и удалённо.</p>
-      </div>
-    </div>
-    <div class="top-actions">
-      <nav class="topnav" aria-label="Разделы">
-        <div class="modes" role="group" aria-label="Режим сайта">
-          <button type="button" id="modeOff" aria-pressed="true">Обычный</button>
-          <button type="button" id="modeNewi" aria-pressed="false">С Newi</button>
-        </div>
-        <a href="business.html" class="nav-biz">💼 Работодателям</a>
-        <a href="profile.html">👤 Профиль</a>
-        <a href="events.html">Мероприятия</a>
-        <a href="karta.html">Карта</a>
-        <button type="button" class="theme-toggle" data-nr-theme>Тема</button>
-        <a href="app.html">📲 Приложение</a>
-        <a href="resume.html">Резюме</a>
-        <a href="guide.html">Гид подростку</a>
-        <a href="about.html">О проекте</a>
-      </nav>
-      <button class="btn btn-mark" id="openForm" type="button">＋ Разместить смену или вакансию</button>
-    </div>
-  </div>
-</header>
-
+<header class="top"><div class="wrap">
+<div class="nr-row"><h1 class="logo">New<span class="dot">.</span>работа</h1>
+<details class="nr-menu"><summary>Меню</summary><nav>
+<a href="profile.html">Мой профиль</a><a href="resume.html">Резюме</a><a href="karta.html">Карта</a><a href="events.html">Мероприятия</a><a href="guide.html">Гид подростку</a><a href="app.html">Приложение</a><a href="about.html">О проекте</a><button type="button" data-nr-theme>Тема</button></nav></details></div>
+<div class="nr-row"><div class="modes" role="group" aria-label="Режим сайта"><button type="button" id="modeOff" aria-pressed="true">Без Newi</button><button type="button" id="modeNewi" aria-pressed="false">С Newi</button></div><a href="cabinet.html" class="nr-cab">Кабинет работодателя →</a></div>
+</div></header>
 <button class="drone" id="drone" type="button" aria-label="Открыть Newi" hidden><span data-mascot></span><span class="drone-badge" id="droneBadge" hidden>1</span></button>
 <div class="drone-hint" id="droneHint" role="button" tabindex="0" hidden>👋 Привет! Я Newi. Нажми: подберу работу и отвечу на вопросы</div>
 <section class="newi-pop" id="newiWrap" hidden aria-label="Newi — помощница New.работа">
@@ -136,15 +136,15 @@
 </div>
 
 <div class="wrap">
-  <form class="search" id="searchForm" role="search">
-    <div class="field"><label for="q">Что ищешь</label><input id="q" type="search" placeholder="Курьер, бариста, вожатый, дизайн…" autocomplete="off"></div>
+  <h2 id="tagline">Найти работу с 14 лет</h2><form class="search" id="searchForm" role="search">
+    <div class="field"><label for="q">Должность</label><input id="q" type="search" placeholder="Например, официант" autocomplete="off"></div>
     <div class="field"><label for="city">Город</label><input id="city" type="text" list="cities" placeholder="Любой город" autocomplete="off"></div>
     <label class="check"><input type="checkbox" id="remote"> Только удалённо</label>
   </form>
 
-  <div class="filters">
+  <details id="moreFilters"><summary>Возраст и график</summary><div class="filters">
     <div class="group" id="ageGroup" aria-label="Мой возраст">
-      <span class="lbl">Мне</span>
+      <span class="lbl">Возраст</span>
       <button class="chip" type="button" data-age="0" aria-pressed="true">любой</button>
       <button class="chip" type="button" data-age="14">14–15</button>
       <button class="chip" type="button" data-age="16">16–17</button>
@@ -160,55 +160,34 @@
       <button class="chip" type="button" data-type="Разовая">разовая</button>
       <button class="chip" type="button" data-type="__proj">проекты и волонтёрство</button>
       <button class="chip" type="button" data-flag="weekend" aria-pressed="false">в выходные (Сб–Вс)</button>
-      <button class="chip" type="button" data-flag="split" aria-pressed="false">сплит 4 часа</button>
+      <button class="chip" type="button" data-flag="split" aria-pressed="false">смены по 4 часа</button>
       <button class="chip" type="button" data-flag="adult" aria-pressed="false">для взрослых</button>
       <button class="chip" type="button" data-fav="1" aria-pressed="false">★ избранное</button>
     </div>
   </div>
-</div>
+</details></div>
 
 <main class="wrap" id="main">
   <section aria-labelledby="listTitle">
     <div class="notice" id="banner" hidden></div>
-    <a class="biz-strip" href="business.html"><span>💼 <b>Работодателям:</b> смена под ключ — найдём человека на смену, <span data-price="shift">1 000</span> ₽ за выход, замена бесплатно</span><span class="go">Подробнее →</span></a>
+    <div class="meta"><strong id="listTitle">Вакансии</strong><span class="status" id="status" aria-live="polite">Загрузка…</span></div>
+    <div class="list" id="list" aria-live="polite"></div>
     <div class="sub-cta" id="subCta" hidden><span id="subText">🔔 Новые вакансии в Telegram — бот пришлёт сам</span><a class="respond" id="subLink" href="#" target="_blank" rel="noopener">Подписаться</a></div>
-    <div class="meta"><strong id="listTitle">Вакансии</strong><span class="status" id="status">Загружаю вакансии…</span></div>
-    <div class="list" id="list"></div>
   </section>
-
   <aside>
-    <div class="box">
-      <h2>Если тебе 14–17</h2>
-      <p>По Трудовому кодексу работать можно с 14 лет: лёгкий труд, без вреда здоровью и учёбе. До 16 нужно согласие родителя и органа опеки, договор подписываешь сам.</p>
-      <div style="overflow-x:auto">
-      <table>
-        <thead><tr><th>Возраст</th><th>В неделю</th><th>В день, каникулы</th><th>В день, учебный год</th></tr></thead>
-        <tbody>
-          <tr><td>14</td><td class="n">24 ч</td><td class="n">до 4 ч</td><td class="n">до 2,5 ч</td></tr>
-          <tr><td>15</td><td class="n">24 ч</td><td class="n">до 5 ч</td><td class="n">до 2,5 ч</td></tr>
-          <tr><td>16–17</td><td class="n">35 ч</td><td class="n">до 7 ч</td><td class="n">до 4 ч</td></tr>
-        </tbody>
-      </table>
-      </div>
-      <ul>
-        <li>В учебный год, если совмещаешь со школой, норма вдвое меньше: 12 и 17,5 ч в неделю — и в будни, и в субботу с воскресеньем.</li>
-        <li>Нельзя: ночью (с 22 до 6), сверхурочно, в государственные праздники, на вредной работе, с алкоголем и табаком.</li>
-        <li><b>Суббота и воскресенье — можно</b>, если по твоему графику это рабочие дни, а два других дня в неделе — выходные.</li>
-        <li><b>Смена 8 часов?</b> Её делят на две по 4 ч для двух ребят (сплит) — так законно. Целую смену 8–12 ч берут только с 18 лет.</li>
-        <li><b>Разовая задача</b> (раздать листовки, дизайн) — можно по договору ГПХ или как самозанятый с 14 лет с согласия родителя: платят за результат. Если работаешь по графику на точке — это трудовой договор, и нормы часов выше действуют.</li>
-        <li>Отпуск 31 день, испытательный срок не ставится.</li>
-      </ul>
-      <p class="src">ТК РФ, ст. 63, 92, 94, 112, 265, 267, 268; ГК РФ, ст. 26; закон о НПД (422-ФЗ).</p>
-    </div>
-    <div class="box">
-      <h2>Как не попасть на обман</h2>
+    <section class="box nr-employer"><h2>Ищете сотрудника?</h2>
+    <button class="btn btn-primary" id="openForm" type="button">Разместить вакансию</button>
+    <a href="business.html#shift">Заказать подбор на смену →</a>
+    <a href="business.html">Условия и цены</a></section>
+    <a class="box nr-guide" href="guide.html">Как устроиться в 14–17 лет →</a>
+    <details class="box"><summary>Как избежать обмана</summary>
       <ul>
         <li>Не плати за «обучение», форму или «бронь» вакансии.</li>
         <li>Не отдавай паспорт и банковскую карту работодателю.</li>
         <li>«Курьер документов» или «дроп» с чужими деньгами — это уголовная статья.</li>
         <li>Договор лучше подписать до первого рабочего дня.</li>
       </ul>
-    </div>
+    </details>
   </aside>
 </main>
 
@@ -252,6 +231,6 @@
 <script defer src="config.js?v=2"></script>
 <script defer src="common.js?v=6"></script>
 <script defer src="mascot.js?v=3"></script>
-<script defer src="app.js?v=18"></script>
+<script defer src="app.js?v=26simple"></script>
 </body>
 </html>
