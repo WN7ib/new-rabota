@@ -37,26 +37,37 @@
 .nr-pass .hint{margin:0;line-height:1.45}
 .nr-pass [role=alert]:empty{display:none}
 .nr-pass [role=alert]{color:var(--ink);font-weight:600}
+summary{cursor:pointer;font-size:15px;color:var(--accent);font-weight:600}
+.profile summary{color:var(--muted);overflow-wrap:anywhere}
+main.page>h1{font-size:clamp(23px,5vw,32px);margin:15px 0 8px}
+#tabs:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#tabs .chip{font-size:14px;white-space:normal;padding:10px 3px;min-height:44px;border-radius:13px;line-height:1.25}
+#cab .card{padding:18px;border-radius:18px}
+#cab .card p,#cab .hint{font-size:15px;line-height:1.45;margin:8px 0}
+#cab .card h3{font-size:18px;margin:0}
+#cab .card button,#cab>.btn{display:block;text-align:center;width:100%;margin-top:8px;white-space:normal;text-decoration:none}
+#cab .card .orderState{font-weight:600;color:var(--accent)}
+#bylink,.orderDetails,.manage{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+#bylink{margin-bottom:25px}
+summary+*{margin-top:12px}
+@media(min-width:740px){#tabs:not([hidden]){grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body>
 <header class="mininav"><div class="wrap"><a class="home" href="./"><img src="logo.png?v=2" alt="">New.работа</a><a href="./">← Вакансии</a></div></header>
 <main class="wrap page">
   <h1>Кабинет работодателя</h1>
-  <a class="biz-strip" href="business.html#shift" style="text-decoration:none"><span>⚡ <b>Нужен человек на смену?</b> Закажите «Смену под ключ»: найдём, подтвердим выход, заменим бесплатно.</span><span class="go">Заказать →</span></a>
   <div id="acc"></div>
   <div class="tabs" id="tabs" hidden>
-    <button class="chip" type="button" data-t="vac" aria-pressed="true">Мои вакансии</button>
-    <button class="chip" type="button" data-t="apps">Анкеты</button>
-    <button class="chip" type="button" data-t="shifts">Мои заказы смен</button>
+    <button class="chip" type="button" data-t="vac" aria-pressed="true">Вакансии</button>
+    <button class="chip" type="button" data-t="apps">Отклики</button>
+    <button class="chip" type="button" data-t="shifts">Подбор и оплата</button>
+    <button class="chip" type="button" data-t="events">Запись по ссылке</button>
   </div>
   <div class="cab" id="cab"></div>
-  <div class="panel" style="margin-top:18px">
-    <h2 style="margin-top:0">Открыть вакансию по ссылке</h2>
+  <details class="panel" id="bylink"><summary>Есть личная ссылка на вакансию?</summary>
     <form class="addlink" id="addForm"><input id="addInput" type="text" placeholder="Вставь личную ссылку на вакансию" autocomplete="off"><button class="btn btn-primary" type="submit">Открыть</button></form>
-    <p class="hint">Ссылку потерял? Войди в кабинет — все вакансии, привязанные к аккаунту, будут здесь. Или напиши нам через «О проекте».</p>
-  </div>
-  <p style="margin-top:20px"><a class="btn btn-mark" href="./#add">＋ Разместить ещё вакансию</a></p>
+  </details>
 </main>
 <footer class="foot"><div class="wrap"><span>© 2026 New.работа<span id="support"></span></span><span><a href="about.html#rules" style="color:var(--muted)">Правила размещения</a> · <a href="privacy.html" style="color:var(--muted)">Персональные данные</a></span></div></footer>
 <div class="toast" id="toast" hidden></div>
@@ -199,7 +210,9 @@
     const ci=document.createElement("input");ci.type="text";ci.maxLength=60;ci.placeholder="Название компании";ci.value=ME.company||"";ci.style.marginTop="6px";
     ci.onchange=()=>sb.rpc("emp_set_company",{t:T,p_company:ci.value}).then(()=>toast("Сохранено"));l.append(document.createElement("br"),ci);
     const out=el("button","btn btn-ghost btn-sm","Выйти");out.type="button";out.onclick=async()=>{await sb.rpc("emp_logout",{t:T});T="";ls.set("nr-emp","");render()};
-    box.append(l,out);acc.append(box);tabsEl.hidden=false;
+    const profile=el("details","profile");
+    profile.append(el("summary",null,(ME.name||"Мой профиль")+" · Настройки и выход"),box);
+    box.append(l,out);acc.append(profile);tabsEl.hidden=false;
     const methods=el("div","nr-auth");box.append(methods);
     access({action:"methods",session:T}).then(r=>{
       if(r.error){methods.append(el("p","hint","Не удалось загрузить способы входа. Обнови страницу."));return}
@@ -239,10 +252,15 @@
     cab.textContent="";
     if(!sb){cab.append(el("div","empty","Сайт не подключён к базе."));return}
     const logged=await account();
+    document.getElementById("bylink").hidden=logged&&TAB!=="vac";
     if(!logged&&TAB==="shifts"){cab.append(el("p","hint","Войди в кабинет выше, чтобы увидеть свои заказы и оплатить их."));return;}
     if(logged&&TAB==="apps")return renderApps();
-    if(logged&&TAB==="shifts")return renderShifts();
-    if(logged){const shortcut=el("button","btn btn-ghost","Смены под ключ · заказы и оплата");shortcut.onclick=()=>{TAB="shifts";render()};cab.append(shortcut)}
+    if(logged&&TAB==="shifts"){
+      const link=el("a","btn btn-primary","Заказать подбор на смену");link.href="business.html#shift";
+      await shiftOrders();cab.append(link);return;
+    }
+    if(logged&&TAB==="events")return renderShifts();
+    const post=el("a","btn btn-primary","Разместить вакансию");post.href="./#add";cab.append(post);
     const my=ls.get("nr-my",[]);
     if(logged){ // вакансии аккаунта: ключ управления берём из этого браузера или выпускаем новый
       const session=T;
@@ -252,7 +270,7 @@
       const ids=new Set((vs||[]).map(v=>v.id));
       my.sort((a,b)=>(ids.has(b.id)?1:0)-(ids.has(a.id)?1:0));
     }
-    if(!my.length){const e=el("div","empty");e.append(el("h3",null,"Пока пусто"),el("p",null,"Чтобы оплатить продвижение, размести вакансию или открой её по личной ссылке. Затем нажми «Продвинуть»."));const add=el("a","btn btn-primary","Разместить вакансию");add.href="./#add";e.append(add);cab.append(e);return}
+    if(!my.length){cab.append(el("p","hint","Вакансий пока нет. После публикации здесь можно будет управлять объявлением и оплачивать продвижение."));return}
     for(const it of my){
       const box=el("article","vac");cab.append(box);box.append(el("p","hint","Загружаю «"+(it.t||"вакансию")+"»…"));
       const {data,error}=await sb.rpc("my_vacancy",{vid:it.id,k:it.k});
@@ -285,16 +303,20 @@
       b("Скопировать личную ссылку","btn-ghost",()=>NR.copy(new URL("cabinet.html#v="+v.id+"."+it.k,location.href).href));
       // платное продвижение — только когда Никита включит его в админке (после «Мой налог», 27.11); до этого всё бесплатно
       if(v.status==="pending"&&S.paid_on===true)box.append(el("p","hint","Продвижение станет доступно после одобрения вакансии."));
-      if(S.paid_on===true&&v.status==="approved"){const pb=b("🚀 Продвинуть","btn-primary",()=>promote(v,it.k));a.prepend(pb)}
+      if(S.paid_on===true&&v.status==="approved"&&!/^\s*\d+\s*$/.test(v.title)){const pb=b("🚀 Продвинуть","btn-primary",()=>promote(v,it.k));a.prepend(pb)}
       // шаг 31–32: «🔥 Срочно нужен человек» — бот расскажет всем в Telegram, с итоговой оплатой за смену
       if(v.status==="approved"){const ub=b("🔥 Срочно нужен человек","btn-primary",()=>urgentForm(v,it.k));a.prepend(ub)}
       if(v.urgent_until&&new Date(v.urgent_until)>new Date())box.append(el("p","hint","🔥 Срочно — до "+new Date(v.urgent_until).toLocaleString("ru-RU",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})+(v.urgent_pay?" · "+Number(v.urgent_pay).toLocaleString("ru-RU")+" ₽ за смену":"")))
-      box.append(a);
+      const manage=el("details","manage");manage.append(el("summary",null,"Управлять вакансией"),a);
+      if(/^\s*\d+\s*$/.test(v.title))box.append(el("p","hint","Объявление скрыто из поиска. Укажите название должности в разделе «Управлять вакансией».")); 
+      const primary=Array.from(a.querySelectorAll("button")).find(x=>x.textContent.includes("Продвинуть"));
+      if(primary&&primary.textContent.includes("Продвинуть"))box.append(primary);
+      box.append(manage);
       // заказы продвижения
       const {data:os,error:oe}=await sb.rpc("my_orders",{vid:v.id,k:it.k});
       if(!oe&&os&&os.length){const ol=el("div","hint");ol.style.marginTop="8px";
         ol.append(el("b",null,"Заказы: "),document.createTextNode(os.map(o=>PROD[o.product]+" — "+OST[o.status]).join("; ")));box.append(ol);
-        for(const paid of os.filter(o=>o.status==="paid"&&["top7","urgent"].includes(o.product))){
+        for(const paid of os.filter(o=>o.status==="paid"&&["top7","urgent","verify","business"].includes(o.product))){
           const holder=el("div","acts");box.append(holder);
           const receipt=el("button","btn btn-sm btn-ghost","Чек · "+PROD[paid.product]+" · "+paid.id.slice(0,8));receipt.type="button";
           receipt.onclick=async()=>{
@@ -320,7 +342,7 @@
               pay.onclick=()=>payNow(o,v.id,it.k,"smart",pay);
               const sbp=el("button","btn btn-sm btn-ghost","Оплатить по СБП · "+total);sbp.type="button";
               sbp.onclick=()=>payNow(o,v.id,it.k,"sbp",sbp);
-              if(v.status==="approved")pr.append(pay,sbp);else pr.append(el("span","hint","Ожидайте одобрения действующей вакансии."));
+              if(/^\s*\d+\s*$/.test(v.title))pr.append(el("span","hint","Перед оплатой исправьте название вакансии."));else if(v.status==="approved")pr.append(pay,sbp);else pr.append(el("span","hint","Ожидайте одобрения действующей вакансии."));
             }else pr.append(el("span","hint","Онлайн-оплата ЮKassa временно недоступна. Попробуйте позже."));
             if(o.status==="invoiced"){
               const verifyPay=el("button","btn btn-sm btn-ghost","Проверить оплату");verifyPay.type="button";
@@ -407,25 +429,33 @@
   async function shiftOrders(){
     const session=T, host=el("section","");cab.append(host);
     const query=(action,order,method)=>payCall({action,order,t:session,method});
-    const res=await query("shift_list");
+    host.textContent="Загружаем заказы…";const res=await query("shift_list");host.textContent="";
     if(!host.isConnected||T!==session)return;
     if(!res.ok||!Array.isArray(res.orders)){host.append(el("p","hint","Не удалось получить заказы смен. Обновите страницу."));return}
-    if(!res.orders.length)return;
-    host.append(el("h2",null,"Смены под ключ"));
+    if(!res.orders.length){host.append(el("p","hint","Заказов пока нет. Подберём человека на смену. Оплата — после подтверждения выхода."));return}
+    
     const target=location.hash.slice(7);
     const labels={search:"Подбираем кандидата",confirmed:"Выход подтверждён",done:"Смена завершена",no_show:"Ищем замену",replaced:"Замена подтверждена",cancelled:"Отменена"};
-    for(const o of res.orders.sort((a,b)=>Number(b.id===target)-Number(a.id===target))){
+    const readyForPay=o=>["confirmed","done","replaced"].includes(o.shift_status)&&o.price>0&&["invoiced","new"].includes(o.status);
+    for(const o of res.orders.sort((a,b)=>Number(b.id===target)-Number(a.id===target)||Number(readyForPay(b))-Number(readyForPay(a)))){
       const card=el("article","card open"), title=el("h3",null,(o.company||"Смена")+" · №"+o.id.slice(0,8));
       card.style.cssText="display:block;margin-bottom:14px;overflow-wrap:anywhere";
       const date=new Date(o.shift_at).toLocaleDateString("ru-RU",{timeZone:"Europe/Saratov"});
-      card.append(title,el("p",null,[date,o.schedule,o.city,o.address].filter(Boolean).join(" · ")),
-        el("p",null,o.task||"Смена под ключ"),el("p","hint",(labels[o.shift_status]||"")+" · Человек: "+o.people+" · Ставка: "+o.worker_pay+" ₽"),
-        el("p",null,"Комиссия New.работа · "+o.price+" ₽"));
+      const ready=readyForPay(o);
+      const past=new Date(o.shift_at).toLocaleDateString("sv-SE",{timeZone:"Europe/Saratov"})<new Date().toLocaleDateString("sv-SE",{timeZone:"Europe/Saratov"});
+      const expired=past&&["search","no_show"].includes(o.shift_status);
+      const details=el("details","orderDetails");
+      details.append(el("summary",null,"Детали заказа №"+o.id.slice(0,8)),el("p",null,[o.company,o.city,o.address,o.schedule].filter(Boolean).join(" · ")),el("p",null,"Человек: "+o.people+" · Каждому напрямую: "+o.worker_pay+" ₽"),el("p",null,"Подбор: "+o.price+" ₽"));
+      title.textContent=(o.task||"Смена")+" · "+date;
+      card.append(title);
+      if(o.status!=="paid"&&o.status!=="cancelled"&&o.shift_status!=="cancelled"){
+        card.append(el("p","orderState",expired?"Дата прошла. Выход не подтверждён.":labels[o.shift_status]||"Заказ на проверке"));
+        if(ready)card.append(el("strong",null,"К оплате за подбор — "+o.price+" ₽"));
+      }
       host.append(card);
-      const ready=["confirmed","done","replaced"].includes(o.shift_status);
       function action(label,op,method){
         const b=el("button","btn btn-primary",label);b.type="button";card.append(b);
-        b.onclick=async()=>{b.disabled=true;const r=await query(op,o.id,method);b.disabled=false;
+        b.onclick=async()=>{const buttons=card.querySelectorAll("button");buttons.forEach(x=>x.disabled=true);const old=b.textContent;b.textContent=op==="shift_check"?"Проверяем…":"Открываем оплату…";const r=await query(op,o.id,method);buttons.forEach(x=>x.disabled=false);b.textContent=old;
           if(session!==T||!host.isConnected)return;
           if(r.ok&&r.url){location.assign(r.url);return}
           toast(r.status==="paid"?"Оплата подтверждена":r.error==="payment_canceled"?"Платёж отменён. Можно оплатить заново.":r.ok?"Пока ждём подтверждения ЮКассы":"Не удалось получить платёж. Обнови страницу или напиши в поддержку.");
@@ -441,7 +471,7 @@
           const terms=el("a","hint","Условия оплаты и возврата");terms.href="https://newrabota.site/requisites.html#terms";terms.target="_blank";terms.rel="noopener";terms.style.display="block";card.append(terms);
           if(o.online)action("Продолжить оплату · "+o.price+" ₽","shift_create","smart");
           else {action("Оплатить через ЮKassa · "+o.price+" ₽","shift_create","smart");action("Оплатить по СБП · "+o.price+" ₽","shift_create","sbp");}
-        }else card.append(el("p","hint",!ready?"Оплата откроется после подтверждения выхода кандидата.":o.price?"Онлайн-оплата сейчас недоступна.":"Оплата не требуется."));
+        }else card.append(el("p","hint",!ready?(expired?"Платить не нужно.":"Пока платить не нужно. Кнопка появится после подтверждения выхода."):o.price?"Онлайн-оплата сейчас недоступна.":"Оплата не требуется."));
         if(o.online){
           action("Проверить оплату","shift_check");
           if(target===o.id&&location.hash.startsWith("#shift=")){
@@ -450,12 +480,12 @@
           }
         }
       }
+      card.append(details);
     }
   }
   async function renderShifts(){
-    void shiftOrders();
-    const add=el("button","btn btn-primary","＋ Новая смена");add.type="button";add.onclick=()=>shiftForm(null);cab.append(add);
-    cab.append(el("p","hint","Создай смену и отправь людям ссылку: они записываются в боте, Неви напоминает им накануне и за 2 часа. Записалось больше, чем мест, — лишние в резерве, ты выбираешь основных. Кто-то отменил — бот сам предложит место резерву и напишет тебе, кто заменил."));
+    const add=el("button","btn btn-primary","Создать смену для записи");add.type="button";add.onclick=()=>shiftForm(null);
+    cab.append(el("p","hint","Уже нашли людей? Создайте смену и отправьте им ссылку для записи."),add);
     const {data,error}=await sb.rpc("emp_events",{t:T});
     if(error){cab.append(el("div","empty","Смены скоро заработают — модератор обновляет базу."));return}
     const bot=(S.bot_username||"").replace(/^@/,"");
@@ -640,7 +670,7 @@
       sh.remove();toast("Сохранено. Вакансия снова на проверке");render()});
     sh.append(f);document.body.append(sh);sh.addEventListener("click",e=>{if(e.target===sh)sh.remove()});
   }
-  if(/^#shift(=|$)/.test(location.hash))TAB="shifts";
+  if(/^#shift(=|$)/.test(location.hash))TAB="shifts";else if(location.hash.startsWith("#paid=")||fromHash)TAB="vac";
   finishVK().then(()=>NR.settings()).then(s=>{S=s||{}}).finally(render);
 })();
 </script>
