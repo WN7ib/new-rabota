@@ -65,24 +65,21 @@
   }
   function render(){
     const items=filtered(); list.textContent="";
+    const n=[state.age,state.type,state.weekend,state.split,state.adult,state.fav].filter(Boolean).length;
+    const summary=$("#moreFilters summary");if(summary)summary.textContent="Фильтры"+(n?" · выбрано "+n:" · возраст и график");
     if(!state.ready)return;
     if(!items.length){
       const box=el("div","empty");
-      if(!state.items.length){
-        box.className="empty empty-biz";
-        box.append(el("h3",null,"Вакансии скоро появятся"),el("p",null,"Мы только запустились. Подпишись на бота — пришлём первые вакансии и смены в твоём городе."));
-        const acts=el("div","acts");
-        {const link=NR.botLink(state.settings.bot_username,state.city);if(link){const a=el("a","btn btn-primary","🔔 Подписаться в боте");a.href=link;a.target="_blank";a.rel="noopener";acts.append(a)}}
-        {const a=el("a","btn btn-ghost","📢 Канал @NEWIrabota");a.href="https://t.me/NEWIrabota";a.target="_blank";a.rel="noopener";acts.append(a)}
-        {const a=el("a","btn btn-ghost","💬 Мы ВКонтакте");a.href="https://vk.ru/club243548676";a.target="_blank";a.rel="noopener";acts.append(a)}
-        box.append(acts,el("h3",null,"Ищете сотрудников 14–25 лет?"),el("p",null,"Разместите вакансию бесплатно или закажите «Смену под ключ»: найдём человека, проконтролируем выход и бесплатно заменим, если он не придёт."));
-        const acts2=el("div","acts");
-        if(state.settings.submissions_open!==false){const b=el("button","btn btn-primary","＋ Разместить смену или вакансию");b.type="button";b.onclick=chooseForm;acts2.append(b)}
-        {const a=el("a","btn btn-ghost","⚡ Заказать смену под ключ");a.href="business.html#shift";acts2.append(a)}
-        box.append(acts2);
+      if(state.failed){
+        box.append(el("h3",null,"Не удалось загрузить вакансии"),el("p",null,"Проверь интернет и попробуй ещё раз."));
+        const retry=el("button","btn btn-primary","Загрузить снова");retry.onclick=()=>location.reload();box.append(retry);
+      }else if(!state.items.length){
+        box.append(el("h3",null,"Открытых вакансий пока нет"),el("p",null,"Сейчас нет объявлений ни в одном городе. Можно подписаться на новые вакансии в Telegram."));
+        const link=NR.botLink(state.settings.bot_username,state.city);
+        const sub=el("a","btn btn-primary",link?"Получать вакансии в Telegram":"Открыть канал вакансий");sub.href=link||"https://t.me/NEWIrabota";sub.target="_blank";sub.rel="noopener";box.append(sub);
       }else{
-        box.append(el("h3",null,"Ничего не нашлось"),el("p",null,"Попробуй убрать часть фильтров или поискать в другом городе."));
-        const b=el("button","btn btn-ghost","Сбросить фильтры");b.type="button";b.onclick=resetFilters;box.append(b);
+        box.append(el("h3",null,state.fav?"Нет подходящих избранных вакансий":"По этим условиям вакансий нет"),el("p",null,"Попробуй другой город или посмотри все объявления."));
+        const b=el("button","btn btn-primary","Показать все вакансии");b.type="button";b.onclick=resetFilters;box.append(b);
       }
       list.append(box);
     } else items.forEach(v=>list.append(card(v)));
@@ -99,7 +96,7 @@
 
   function setAge(a){state.age=a;$$("#ageGroup .chip").forEach(x=>x.setAttribute("aria-pressed",+x.dataset.age===a))}
   function resetFilters(){
-    state.q=state.city="";state.remote=false;state.type="";state.fav=false;state.weekend=state.split=state.adult=false;setAge(0);
+    ls.set("nr-city","");state.q=state.city="";state.remote=false;state.type="";state.fav=false;state.weekend=state.split=state.adult=false;setAge(0);
     $$("#typeGroup .chip[data-flag]").forEach(b=>b.setAttribute("aria-pressed","false"));
     $("#q").value="";$("#city").value="";$("#remote").checked=false;
     $$("#typeGroup .chip:not([data-flag])").forEach(b=>b.setAttribute("aria-pressed",b.dataset.type===""&&!b.dataset.fav));
@@ -133,7 +130,7 @@
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();row.append(c);f.append(row);
     sh.append(f);document.body.append(sh);sh.addEventListener("click",e=>{if(e.target===sh)sh.remove()});
   }
-  $("#openForm").onclick=chooseForm;$("#cancelForm").onclick=closeForm;
+  $("#openForm").onclick=openForm;$("#cancelForm").onclick=closeForm;
   sheet.addEventListener("click",e=>{if(e.target===sheet)closeForm()});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sheet.hidden)closeForm()});
   $("#vacForm").addEventListener("submit",async e=>{
@@ -143,7 +140,7 @@
     const v=id=>$(id).value.trim();
     const exp=new Date(Date.now()+(+$("#f-exp").value)*864e5);
     const data={title:v("#f-title"),company:v("#f-company")||null,city:v("#f-city")||null,type:$("#f-type").value,age_min:$("#f-adult").checked?18:+$("#f-age").value,adult:$("#f-adult").checked,pay:v("#f-pay")||null,remote:$("#f-remote").checked,weekend:$("#f-weekend").checked,split:$("#f-split").checked,description:v("#f-desc")||null,contact:v("#f-contact"),status:"pending",expires_at:exp.toISOString().slice(0,10)};
-    const miss=[];if(data.title.length<2)miss.push("должность");if(!data.city&&!data.remote)miss.push("город или «удалённо»");if(data.contact.length<3)miss.push("контакт для отклика");
+    const miss=[];if(!/[а-яёa-z]/i.test(data.title)||data.title.length<2)miss.push("должность");if((!data.city&&!data.remote)||(data.city&&!/[а-яёa-z]/i.test(data.city)))miss.push("город или «удалённо»");if(data.contact.length<3)miss.push("контакт для отклика");
     if(miss.length){err.textContent="Заполни: "+miss.join(", ")+".";err.hidden=false;return}
     const btn=$("#submitForm");btn.disabled=true;btn.textContent="Отправляю…";
     // сначала через submit_vacancy: она возвращает личную ссылку управления (кабинет без регистрации)
@@ -185,13 +182,13 @@
   // ═════════ загрузка ═════════
   function applySettings(s){
     state.settings=s||{};
-    if(s.tagline)$("#tagline").textContent=s.tagline;
+    
     const bn=$("#banner");if(s.banner_on&&s.banner){bn.textContent=s.banner;bn.hidden=false}else bn.hidden=true;
     if(s.submissions_open===false)$("#openForm").hidden=true;
     if(s.prices&&+s.prices.shift>=0)$$("[data-price=shift]").forEach(e=>e.textContent=(+s.prices.shift).toLocaleString("ru-RU"));
   }
   async function load(){
-    if(!sb){state.ready=true;render();refreshMeta("Сайт ещё не подключён к базе");return}
+    if(!sb){state.failed=true;state.ready=true;render();refreshMeta("Сайт ещё не подключён к базе");return}
     NR.settings().then(s=>{applySettings(s);render();refreshMeta()});
     const timer=setTimeout(()=>{if(!state.ready)refreshMeta("Не удаётся загрузить вакансии. Проверь интернет.")},10000);
     const base="id,created_at,title,company,city,type,age_min,pay,remote,description,contact";
@@ -204,9 +201,9 @@
     if(error)({data,error}=await q(base+",pinned,verified,expires_at"));
     if(error)({data,error}=await sb.from("vacancies").select(base).eq("status","approved").order("created_at",{ascending:false}).limit(500));
     clearTimeout(timer);state.ready=true;
-    if(error){render();refreshMeta("Вакансии сейчас недоступны");return}
+    if(error){state.failed=true;render();refreshMeta("Вакансии сейчас недоступны");return}
     // платное закрепление действует до pinned_until
-    state.items=(data||[]).map(v=>{if(v.pinned&&v.pinned_until&&new Date(v.pinned_until)<new Date())v.pinned=false;return v});render();refreshMeta();
+    state.items=(data||[]).filter(v=>!/^\s*\d+\s*$/.test(v.title)).map(v=>{if(v.pinned&&v.pinned_until&&new Date(v.pinned_until)<new Date())v.pinned=false;return v});render();refreshMeta();
     // шаг 31: рейтинг компаний по одобренным отзывам (база без шага 31 — просто без звёзд)
     sb.rpc("company_ratings").then(({data:rs})=>{if(rs&&rs.length){state.ratings={};rs.forEach(r=>state.ratings[r.company]=r);render()}});
   }
@@ -228,11 +225,11 @@
     if(o){Mascot.flash("alert",900);Mascot.wake();showView("chat");$("#droneBadge").hidden=true;renderChat();resumeWaiting();if(ls.get("nr-voice","")==="")$("#voicePick").hidden=false;else $("#voicePick").hidden=true}
     else stopSpeak();
   }
-  $("#modeOff").onclick=()=>setMode("off");$("#modeNewi").onclick=()=>setMode("newi",false,true);
+  $("#modeOff").onclick=()=>setMode("off");$("#modeNewi").onclick=()=>setMode("newi",true);
   $("#drone").onclick=()=>openPanel(!panelOpen);$("#newiClose").onclick=()=>openPanel(false);
   // стартовый выбор режима
   $("#gOff").onclick=()=>{ls.set("nr-chosen",1);$("#gate").hidden=true;setMode("off")};
-  $("#gNewi").onclick=()=>{ls.set("nr-chosen",1);$("#gate").hidden=true;setMode("newi",false,true);try{$("#droneBadge").hidden=false}catch(_){}};
+  $("#gNewi").onclick=()=>{ls.set("nr-chosen",1);$("#gate").hidden=true;setMode("newi",true);try{$("#droneBadge").hidden=false}catch(_){}};
   {const h=$("#droneHint");if(h)h.onclick=()=>openPanel(true)}
 
   // ═════════ озвучка ═════════
@@ -420,6 +417,6 @@
   if(location.hash==="#post"){ls.set("nr-chosen",1);setMode(ls.get("nr-mode","off"));setTimeout(chooseForm,300)}
   else if(location.hash==="#newi"){ls.set("nr-chosen",1);setMode("newi",true)}
   else if(ls.get("nr-chosen",0)){setMode(ls.get("nr-mode","off"))}
-  else{setMode("off");$("#gate").hidden=false}
+  else{setMode(ls.get("nr-mode","off"))}
   load();
 })();
