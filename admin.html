@@ -457,6 +457,30 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     history.replaceState(null,"",location.pathname+location.search);$("#newpass").hidden=true;$("#np1").value="";toast("Пароль сохранён — впиши его в Мессенджер");start();
   });
 
+  function friendAdmin(){
+   if($("#friendPanel"))return;
+   const details=el("details","panel"),box=el("div");details.id="friendPanel";
+   details.append(el("summary",null,"Пригласи друга · заявки на вывод"),box);$("#app").prepend(details);
+   function btn(label,fn){const b=el("button","btn btn-ghost btn-sm",label);b.type="button";b.onclick=()=>{b.disabled=true;fn()};return b}
+   async function refresh(req=null,decision=null){
+    box.textContent="Проверяем заявки…";
+    const {data,error}=await sb.rpc("nr_friends_review",{req,decision});box.replaceChildren(btn("Обновить",()=>refresh()));
+    if(error){box.append(el("p",null,"Операция не выполнена. Обновите список и проверьте баланс."));return}
+    if(!data.length)box.append(el("p",null,"Открытых заявок нет."));
+    for(const r of data){
+     const line=el("div","panel");
+     line.append(el("b",null,(r.name||"Участник")+" · "+(r.cents/100).toFixed(2)+" ₽"),el("p",null,r.contact+" · №"+r.id),el("p",null,"Сверьте оплаты и возвраты в кассе. Заказы · "+(r.orders||[]).join(", ")));
+     line.style.overflowWrap="anywhere";
+     if(!r.valid)line.append(el("p",null,"Баланс уменьшился. Не переводите деньги."));
+     if(r.state==="pending"&&r.valid)line.append(btn("Взять на проверку",()=>refresh(r.id,"processing")));
+     if(r.state==="processing"&&r.mine&&r.valid)line.append(btn("Подтвердить выполненный перевод",()=>confirm("Деньги уже переведены вручную? Эта кнопка только фиксирует выплату.")?refresh(r.id,"paid"):refresh()));
+     if(r.state==="pending"||r.mine)line.append(btn("Отклонить",()=>confirm("Отклонить заявку и снять резерв?")?refresh(r.id,"rejected"):refresh()));
+     else line.append(el("p",null,"Проверяет другой администратор"));
+     box.append(line)
+    }
+   }
+   details.ontoggle=()=>{if(details.open)refresh()};
+  }
   async function start(){
     const {data:{user}}=await sb.auth.getUser();
     if(!user)return;
@@ -464,7 +488,7 @@ code.k{font-family:var(--f-mono);background:var(--chip);padding:1px 6px;border-r
     $("#whoami").hidden=false;$("#whoami").textContent="Ты вошёл как "+user.email+" — эта почта и пароль нужны для входа модератора в Мессенджере.";$("#npWho").textContent="Почта: "+user.email;
     const {data:adm}=await sb.from("admins").select("user_id").eq("user_id",user.id).maybeSingle();
     if(!adm){$("#notAdmin").hidden=false;return}
-    $("#app").hidden=false;
+    $("#app").hidden=false;friendAdmin();
     await loadSettings();
     const tab=new URLSearchParams(location.search).get("tab");
     go(["updates","chat","dm","orders"].includes(tab)?tab:"overview");
