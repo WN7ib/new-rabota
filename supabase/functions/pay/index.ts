@@ -244,6 +244,19 @@ Deno.serve(async (req) => {
   }
   if (b.action==="admin_diagnostic") return await adminDiagnostic(req);
   if (b.action==="options") return json({yookassa:enabled && !!shop && !!secret?.startsWith("live_")});
+  if (b.type==="notification" && b.event==="refund.succeeded"){
+    const id=b.object?.payment_id;
+    if(typeof id!=="string"||!UUID.test(id))return json({error:"invalid"},400);
+    const tx="yk:"+id;
+    const rows=await db("GET","orders?select=id,price&pay_tx=eq."+enc(tx));
+    if(!rows)return json({error:"retry"},503);
+    if(!rows.length)return json({ok:true});
+    const p=await yoo(id);
+    if(p.id!==id||p.test!==false||String(p.recipient?.account_id)!==shop||p.metadata?.order!==rows[0].id||
+       p.amount?.currency!=="RUB"||Number(p.amount?.value)!==rows[0].price||
+       p.refunded_amount?.currency!=="RUB"||!(Number(p.refunded_amount.value)>0))return json({error:"unconfirmed"},409);
+    return await db("POST","rpc/nr_friends_refund",{txid:tx})===true?json({ok:true}):json({error:"retry"},503);
+  }
   if (b.type==="notification" && ["payment.succeeded","payment.canceled"].includes(b.event)) {
     if (typeof b.object?.id!=="string" || !UUID.test(b.object.id)) return json({error:"invalid"},400);
     const rows=await db("GET","orders?select=id,vacancy_id,product,price,status,pay_tx&pay_tx=eq."+enc("yk:"+b.object.id));
