@@ -168,5 +168,110 @@
     pdDialog(()=>{ try{f.requestSubmit()}catch(_){f.dispatchEvent(new Event("submit",{cancelable:true,bubbles:true}))} });
   },true);
 
-  window.NR = {sb, el, toast, today, settings, contactLink, respondButton, applyButton, reportDialog, botLink, copy, ageWord, expiryText, isUrgent, urgentText, syncKey, syncPush, syncPull, syncBundle, pdOk};
+  window.NR = {sb, pdDialog, el, toast, today, settings, contactLink, respondButton, applyButton, reportDialog, botLink, copy, ageWord, expiryText, isUrgent, urgentText, syncKey, syncPush, syncPull, syncBundle, pdOk};
 })();
+
+
+// Public workplace and compensation for both vacancy forms.
+NR.jobFields=function(pay,city,v={}){
+ const el=NR.el, field=pay.parentElement, period=el("select"), label=field.querySelector("label");
+ pay.id=pay.id||"edit-pay";period.id=pay.id+"-unit";
+ label.htmlFor=period.id;label.textContent="Оплата сотруднику";
+ const units={"":"По договорённости","в час":"250","за смену":"2 000","в день":"2 500","в неделю":"12 000","в месяц":"50 000","за заказ":"350","за проект":"15 000","за задачу":"500","за штуку":"100","other":"Оклад + процент"};
+ for(const k of Object.keys(units))period.add(new Option(k==="other"?"Свой вариант":k?k[0].toUpperCase()+k.slice(1):units[k],k));
+ const sum=el("label");sum.htmlFor=pay.id;
+ field.insertBefore(period,pay);field.insertBefore(sum,pay);
+ const old=pay.value.trim(), parsed=old.match(/^([\d ,.–—-]+) ₽ (.+)$/);
+ if(parsed&&Object.hasOwn(units,parsed[2])){period.value=parsed[2];pay.value=parsed[1]}
+ else if(old)period.value="other";
+ function render(){
+  const k=period.value,custom=k==="other";
+  pay.hidden=sum.hidden=!k;pay.disabled=!k;sum.textContent=custom?"Условия оплаты":"Сумма или диапазон, ₽";
+  pay.placeholder=units[k];pay.inputMode="text";
+ }
+ period.onchange=render;render();
+ const workplace=NR.workplace(field,city,v,pay.id);
+ pay.form?.addEventListener("reset",()=>queueMicrotask(render));
+ return err=>{
+  const unit=period.value,val=pay.value.trim();
+  let value=unit==="other"?val:unit?val+" ₽ "+unit:"";
+  if(unit&&(!val||value.length>40||(unit!=="other"&&!/^\d+(?:[ \u00a0\u202f]\d+)*(?:[.,]\d{1,2})?(?:\s*[-–—]\s*\d[\d \u00a0\u202f]*(?:[.,]\d{1,2})?)?$/.test(val)))){
+   err.hidden=false;err.textContent="Укажите сумму или диапазон, например 2 000–3 000. Для других условий выберите «Свой вариант» (до 40 знаков).";pay.focus();return null
+  }
+  const {pin,addr}=workplace();
+  if((pin||addr.value.trim())&&!city.value.trim()){err.hidden=false;err.textContent="Укажите город места работы.";city.focus();return null}
+  return {pay:value||null,work_address:addr.value.trim()||null,lat:pin?.lat??null,lng:pin?.lng??null}
+ }
+};
+NR.workplace=function(field,city,v,key){
+ const el=NR.el;
+ const place=el("div","field full"),addr=el("input"),lab=el("label",null,"Адрес работы"),toggle=el("button","btn btn-ghost","Выбрать на карте"),mapBox=el("div"),note=el("small"),row=el("div"),find=el("button","btn btn-ghost","Найти адрес"),clear=el("button","btn btn-ghost","Убрать точку");
+ addr.id=key+"-address";lab.htmlFor=addr.id;addr.maxLength=key==="shift"?160:180;addr.value=v.work_address||"";addr.placeholder="Улица и дом или выберите точку";
+ for(const b of [toggle,find,clear])b.type="button";
+ row.style.cssText="display:flex;gap:6px;flex-wrap:wrap";row.append(toggle,find,clear);
+ mapBox.style.cssText="height:260px;border-radius:14px;isolation:isolate";mapBox.hidden=true;note.setAttribute("aria-live","polite");
+ place.append(lab,addr,row,mapBox,note);field.after(place);
+ let cleared=false,pin=null,map,marker,revision=0,auto="",last=0;
+ const info="Адрес и точка будут видны всем. Укажите только место работы.";
+ function remove(){
+  revision++;if(marker)marker.remove();marker=null;pin=null;clear.hidden=true;note.textContent=info;
+  if(auto&&addr.value===auto)addr.value="";auto="";
+ }
+ remove();clear.onclick=()=>{remove();cleared=true};city.addEventListener("input",remove);
+ addr.oninput=()=>{auto="";remove();cleared=true};
+ function select(lat,lng){
+  revision++;cleared=false;pin={lat:+lat.toFixed(6),lng:+lng.toFixed(6)};clear.hidden=false;
+  if(marker)marker.remove();
+  if(map)marker=L.circleMarker([lat,lng],{radius:10,color:"#fff",weight:3,fillColor:"#1462df",fillOpacity:1}).addTo(map);
+  note.textContent="Точка выбрана · "+pin.lat+", "+pin.lng+". "+info;
+ }
+ if(v.lat!=null&&v.lng!=null)select(v.lat,v.lng);
+ function show(){
+  if(!window.L){note.textContent="Карта не загрузилась. Адрес можно ввести вручную.";return false}
+  mapBox.hidden=false;toggle.textContent="Скрыть карту";
+  if(map){map.invalidateSize();return true}
+  map=L.map(mapBox,{scrollWheelZoom:false}).setView(pin?[pin.lat,pin.lng]:[51.5331,46.0342],pin?16:12);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  if(pin)select(pin.lat,pin.lng);
+  map.on("click",e=>{
+   const {lat,lng}=e.latlng;select(lat,lng);
+   request("reverse?zoom=18&lat="+lat+"&lon="+lng,true)
+  });
+  return true
+ }
+ async function request(url,reverse){
+  const n=++revision;
+  if(Date.now()-last<1100){if(!reverse){note.textContent="Повторите поиск через секунду.";return}await new Promise(r=>setTimeout(r,1100));if(n!==revision)return}
+  last=Date.now();if(!reverse)note.textContent="Ищем на карте…";
+  try{
+   const res=await fetch("https://nominatim.openstreetmap.org/"+url+"&format=json&accept-language=ru&addressdetails=1",{signal:AbortSignal.timeout(7000)});
+   if(!res.ok)throw Error();
+   const json=await res.json();if(n!==revision)return;
+   const p=reverse?json:json[0];if(!p||p.error)throw Error();
+   const a=p.address||{},town=a.city||a.town||a.village||a.hamlet;
+   if(!reverse){
+    map.setView([+p.lat,+p.lon],addr.value.trim()?17:12);
+    if(!addr.value.trim()||!a.house_number){note.textContent="Нажмите на нужное здание на карте.";return}
+    select(+p.lat,+p.lon);
+   }else{
+    if(town)city.value=town.slice(0,40);
+    auto=[a.road||a.pedestrian||a.neighbourhood,a.house_number].filter(Boolean).join(", ").slice(0,addr.maxLength);if(auto)addr.value=auto;
+    note.textContent="Точка выбрана. Проверьте город и адрес перед публикацией.";
+   }
+  }catch{if(n===revision)note.textContent=reverse?"Точка сохранена. Уточните город и адрес вручную.":"Адрес не найден. Выберите точку на карте или впишите адрес вручную."}
+ }
+ function search(){
+  const q=[city.value.trim(),addr.value.trim()].filter(Boolean).join(", ");
+  if(q)request("search?limit=1&countrycodes=ru&q="+encodeURIComponent(q),false);
+  else note.textContent="Нажмите на карту или введите город и адрес.";
+ }
+ toggle.onclick=()=>{if(!mapBox.hidden){mapBox.hidden=true;toggle.textContent="Показать карту";return}if(show()&&!pin)search()};
+ find.onclick=()=>{if(show())search()};
+ city.form?.addEventListener("reset",()=>{remove();mapBox.hidden=true;toggle.textContent="Выбрать на карте";});
+ return ()=>({pin,addr,cleared});
+};
+NR.workLink=function(v){
+ const a=NR.el("a",null,v.work_address||"Место работы на карте");
+ a.href=v.lat!=null&&v.lng!=null?"https://yandex.ru/maps/?pt="+v.lng+","+v.lat+",pm2rdm&z=17":"https://yandex.ru/maps/?text="+encodeURIComponent([v.city,v.work_address].filter(Boolean).join(", "));
+ a.target="_blank";a.rel="noopener";a.style.cssText="color:var(--accent);overflow-wrap:anywhere";return a
+};
