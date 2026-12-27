@@ -52,6 +52,7 @@ main.page>h1{font-size:clamp(23px,5vw,32px);margin:15px 0 8px}
 summary+*{margin-top:12px}
 @media(min-width:740px){#tabs:not([hidden]){grid-template-columns:repeat(4,1fr)}}
 </style>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 </head>
 <body>
 <header class="mininav"><div class="wrap"><a class="home" href="./"><img src="logo.png?v=2" alt="">New.работа</a><a href="./">← Вакансии</a></div></header>
@@ -71,9 +72,10 @@ summary+*{margin-top:12px}
 </main>
 <footer class="foot"><div class="wrap"><span>© 2026 New.работа<span id="support"></span></span><span><a href="about.html#rules" style="color:var(--muted)">Правила размещения</a> · <a href="privacy.html" style="color:var(--muted)">Персональные данные</a></span></div></footer>
 <div class="toast" id="toast" hidden></div>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/supabase.js?v=1"></script>
 <script src="config.js?v=2"></script>
-<script src="common.js?v=6"></script>
+<script src="common.js?v=work1"></script>
 <script src="geo.js"></script>
 <script>
 (function(){
@@ -197,6 +199,45 @@ summary+*{margin-top:12px}
       if(!acceptAccess(r,session))toast(messages[r.error]||messages.vk);
     }catch{toast(messages.vk)}
   }
+  const ref=new URLSearchParams(location.search).get("invite");
+  if(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(ref||""))ls.set("nr-invite",ref);
+  async function friends(panel,session,request={}){
+    const code=ls.get("nr-invite",null);
+    const {data:d,error}=await sb.rpc("nr_friends_account",{t:session,invite:code,...request});
+    if(T!==session||!panel.isConnected)return;
+    panel.replaceChildren();
+    function button(label,fn){const b=el("button","btn btn-ghost btn-sm",label);b.type="button";b.onclick=fn;return b}
+    if(error||!d){panel.append(el("p",null,"Не удалось обновить данные. Проверьте баланс и статус заявки."),button("Обновить",()=>friends(panel,session)));return}
+    if(code){ls.set("nr-invite",null);panel.append(el("p",null,d.linked?"Приглашение принято.":"Ссылка доступна новым участникам при первом входе в течение суток после регистрации."))}
+    const url="https://newrabota.site/cabinet.html?invite="+d.code+"#friends";
+    const money=n=>(n/100).toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₽";
+    const link=el("input");link.readOnly=true;link.value=url;link.setAttribute("aria-label","Ссылка для друга");link.onclick=()=>link.select();
+    panel.append(el("p",null,"10% от оплаты услуг приглашёнными друзьями и 5% от оплаты их друзьями. Бессрочно. Бесплатные размещения и заказы с возвратом не учитываются."),
+     link,button("Скопировать ссылку",async()=>{try{await navigator.clipboard.writeText(url);toast("Ссылка скопирована")}catch{link.select();toast("Выделили ссылку для копирования")}}));
+    if(navigator.share)panel.append(button("Поделиться",()=>navigator.share({title:"New.работа",text:"Присоединяйся к New.работе",url}).catch(()=>{})));
+    panel.append(el("p",null,"Друзья · "+d.direct+"   /   Друзья друзей · "+d.second),el("span",null,"Начислено за всё время · "+money(d.earned)),el("b",null,"Доступно · "+money(d.available)));
+    if(d.last)panel.append(el("span",null,"Последняя заявка · "+money(d.last.cents)+" · "+({pending:"на проверке",processing:"в работе",paid:"выплачено",rejected:"отклонена"})[d.last.state]));
+    panel.append(button("Обновить баланс",()=>friends(panel,session)));
+    if(!d.available||["pending","processing"].includes(d.last?.state))return;
+    const amt=el("input"),contact=el("input"),msg=el("small");
+    amt.inputMode="decimal";amt.value=(d.available/100).toFixed(2).replace(".",",");amt.setAttribute("aria-label","Сумма в рублях");
+    contact.placeholder="@telegram или почта";contact.setAttribute("aria-label","Контакт для выплаты");contact.maxLength=100;
+    const send=button("Запросить вывод",()=>{
+     const raw=amt.value.trim().replace(",","."),n=Math.round(Number(raw)*100);
+     if(!/^\d+([.]\d{1,2})?$/.test(raw)||n<1||n>d.available){msg.textContent="Введите сумму в пределах доступного баланса, до двух знаков после запятой.";return}
+     if(!/^(@[a-z0-9_]{5,32}|[^ @]+@[^ @]+[.][^ @]+)$/i.test(contact.value.trim())){msg.textContent="Укажите Telegram или почту для связи.";return}
+     const sendRequest=()=>{send.disabled=true;friends(panel,session,{withdraw:n,contact:contact.value.trim()})};if(NR.pdOk())sendRequest();else NR.pdDialog(sendRequest)
+    });
+    panel.append(el("b",null,"Сумма вывода, ₽"),amt,el("small",null,"Без минимальной суммы. После проверки свяжемся для перевода. Не указывайте данные карты или коды."),contact,msg,send)
+  }
+  function friendBox(){
+    const section=el("details","panel"),body=el("div"),session=T;
+    body.style.cssText="display:grid;gap:10px;grid-template-columns:minmax(0,1fr);margin-top:12px";
+    section.append(el("summary",null,"Пригласи друга · 10% + 5%"),body);
+    acc.append(section);let loaded=false;
+    section.ontoggle=()=>{if(section.open&&!loaded){loaded=true;body.textContent="Загрузка…";friends(body,session)}};
+    section.open=location.hash==="#friends"||!!ls.get("nr-invite",null);
+  }
   let accountCheck=0, retryPending=false;
   window.addEventListener("online",()=>{if(retryPending)render()});
   async function account(){
@@ -233,6 +274,7 @@ summary+*{margin-top:12px}
       }
     }
     if(!T){
+      if(location.hash==="#friends"||ls.get("nr-invite",null))acc.append(el("p","panel","Пригласи друга · Войдите или создайте кабинет, чтобы принять приглашение или получить свою ссылку."));
       const p=el("div","panel");p.append(el("h2",null,"Войти в кабинет"),el("p","hint","Вход по почте, телефону или логину с паролем. Для уведомлений в боте используй Telegram."));
       const methods=el("div","nr-auth");p.append(methods);passwordPanel(methods,false);
       const b=actionButton("Войти через Telegram",()=>login(b));methods.append(b);
@@ -244,7 +286,7 @@ summary+*{margin-top:12px}
     const out=el("button","btn btn-ghost btn-sm","Выйти");out.type="button";out.onclick=async()=>{await sb.rpc("emp_logout",{t:T});T="";ls.set("nr-emp","");render()};
     const profile=el("details","profile");
     profile.append(el("summary",null,(ME.name||"Мой профиль")+" · Настройки и выход"),box);
-    box.append(l,out);acc.append(profile);tabsEl.hidden=false;
+    box.append(l,out);acc.append(profile);friendBox();tabsEl.hidden=false;
     const methods=el("div","nr-auth");box.append(methods);
     access({action:"methods",session:T}).then(r=>{
       if(r.error){methods.append(el("p","hint","Не удалось загрузить способы входа. Обнови страницу."));return}
@@ -322,7 +364,7 @@ summary+*{margin-top:12px}
         }
         const rm=el("button","btn btn-ghost btn-sm","Убрать из списка");rm.type="button";rm.onclick=()=>{ls.set("nr-my",ls.get("nr-my",[]).filter(x=>x.id!==it.id));render()};box.append(rm);continue}
       if(!it.accountOnly&&v.title!==it.t)remember(v.id,it.k,v.title);
-      box.append(el("span","st "+v.status,ST[v.status]||v.status),el("h3",null,v.title),el("div","where",[v.company,v.city,v.remote?"удалённо":null,v.pay].filter(Boolean).join(" · ")));
+      box.append(el("span","st "+v.status,ST[v.status]||v.status),el("h3",null,v.title),el("div","where",[v.company,v.city,v.work_address,v.remote?"удалённо":null,v.pay].filter(Boolean).join(" · ")));
       const n=el("div","nums");
       const cell=(b,s)=>{const d=el("div");d.append(el("b",null,b),document.createTextNode(s));n.append(d)};
       cell(String(v.clicks??0),"откликов (нажатий «Откликнуться»)");
@@ -568,7 +610,7 @@ summary+*{margin-top:12px}
           list.append(li)}
         if(past)list.append(el("li","hint","Отметь, кто пришёл: три смены подряд без неявок — значок «✓ надёжный», такие люди первыми получают место из резерва. Неявка не бан — просто ниже в очереди."));
         else list.append(el("li","hint","Мест нет — новые попадают в резерв. Если основной отменит запись, бот сам предложит место первому из резерва (надёжным — первыми). 🔒 — место держат для друга до 24 ч (не позже чем за 3 ч до начала), потом оно освобождается само."))});
-      if(!past)btn("Изменить","btn-ghost",()=>shiftForm(e));
+      if(!past)btn("Изменить","btn-ghost",async()=>{const pin=await sb.rpc("nr_shift_pin",{t:T,eid:e.id});if(pin.error)return toast("Не удалось загрузить адрес. Повторите попытку");shiftForm({...e,...pin.data?.[0]})});
       box.append(acts,list);cab.append(box);
     }
   }
@@ -578,21 +620,29 @@ summary+*{margin-top:12px}
     const fld=(lab,node,full)=>{const d=el("div","field"+(full?" full":""));d.append(el("label",null,lab),node);f.append(d);return node};
     const inp=(val,max,ph)=>{const i=document.createElement("input");i.type="text";i.maxLength=max;i.value=val||"";if(ph)i.placeholder=ph;return i};
     const title=fld("Название",inp(e&&e.title,120,"Смена бариста, промо у ТЦ…"),true);
-    const at=document.createElement("input");at.type="datetime-local";
-    if(e){const d=new Date(e.starts_at);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());at.value=d.toISOString().slice(0,16)}fld("Начало",at);
+    const date=fld("Дата",document.createElement("input")),time=fld("Время",document.createElement("input"));
+    date.type="date";time.type="time";
+    for(const i of [date,time]){i.style.cssText="box-sizing:border-box;width:100%;min-width:0;min-height:46px;padding:10px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px";i.setAttribute("aria-label",i===date?"Дата":"Время")}
+    const local=d=>new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+    date.min=local(new Date()).slice(0,10);
+    if(e)[date.value,time.value]=local(new Date(e.starts_at)).split("T");
+    const quick=el("div","full");quick.style.cssText="display:flex;gap:7px;flex-wrap:wrap";
+    ["Сегодня","Завтра","Послезавтра"].forEach((txt,n)=>{const b=el("button","btn btn-ghost btn-sm",txt);b.type="button";b.onclick=()=>{const d=new Date();d.setDate(d.getDate()+n);date.value=local(d).slice(0,10)};quick.append(b)});
+    quick.append(el("small","hint","Время на вашем устройстве · "+Intl.DateTimeFormat().resolvedOptions().timeZone));f.append(quick);
     const cap=inp(e&&e.capacity,4,"не ограничено");cap.inputMode="numeric";fld("Сколько человек",cap);
-    const place=fld("Адрес",inp(e&&e.place,160,"ул. Ленина, 1, кафе «Ромашка»"),true),city=fld("Город",inp(e&&e.city,40,"Саратов"));
+    const city=fld("Город",inp(e&&e.city,40,"Саратов"));
+    const workplace=NR.workplace(city.parentElement,city,{...e,work_address:e?.place},"shift"),place=workplace().addr;
     const desc=document.createElement("textarea");desc.maxLength=2000;desc.value=(e&&e.description)||"";desc.placeholder="Что делать, до скольки, что взять с собой, оплата";fld("Описание",desc,true);
     const err=el("p","err");err.hidden=true;f.append(err);
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();const s2=el("button","btn btn-primary","Сохранить");s2.type="submit";row.append(c,s2);f.append(row);
     f.addEventListener("submit",async ev=>{ev.preventDefault();
-      if(title.value.trim().length<2||!at.value){err.textContent="Укажи название и время начала.";err.hidden=false;return}
-      const when2=new Date(at.value);if(when2<new Date()){err.textContent="Время уже прошло.";err.hidden=false;return}
+      if(title.value.trim().length<2||!date.value||!time.value){err.textContent="Укажи название и время начала.";err.hidden=false;return}
+      const when2=new Date(date.value+"T"+time.value);if(when2<new Date()){err.textContent="Время уже прошло.";err.hidden=false;return}
       s2.disabled=true;
       const pv={title:title.value.trim(),starts_at:when2.toISOString(),place:place.value.trim(),city:city.value.trim(),description:desc.value.trim(),capacity:parseInt(cap.value,10)||""};
       // точка на карте: ищем адрес, только если он новый или поменялся (иначе база оставит прежнюю точку)
-      let geo=null;const moved=!e||(e.place||"")!==pv.place||(e.city||"")!==pv.city;
-      if(moved&&pv.place){s2.textContent="Ищу адрес на карте…";geo=await (window.NRGeo&&NRGeo.addr(pv.city,pv.place));s2.textContent="Сохранить";if(geo){pv.lat=geo.lat;pv.lng=geo.lng}}
+      let geo=workplace().pin;pv.clear_pin=workplace().cleared;if(geo)Object.assign(pv,geo);const moved=!e||(e.place||"")!==pv.place||(e.city||"")!==pv.city;
+      if(!geo&&!pv.clear_pin&&moved&&pv.place){s2.textContent="Ищу адрес на карте…";geo=await (window.NRGeo&&NRGeo.addr(pv.city,pv.place));s2.textContent="Сохранить";if(geo){pv.lat=geo.lat;pv.lng=geo.lng}}
       const {error}=await sb.rpc("emp_event_save",{t:T,eid:e?e.id:null,p:pv});
       s2.disabled=false;if(error){err.textContent=/too many/.test(error.message)?"Слишком много смен за день.":"Не сохранилось, попробуй ещё раз.";err.hidden=false;return}
       sh.remove();toast((e?"Сохранено":"Смена создана — скопируй ссылку для записи")+(moved&&pv.place?(geo?". 📍 Адрес найден на карте":". Адрес на карте не нашёлся — люди увидят город и адрес текстом"):""));render()});
@@ -700,6 +750,7 @@ summary+*{margin-top:12px}
     const fld=(lab,node,full)=>{const d=el("div","field"+(full?" full":""));const l=el("label",null,lab);d.append(l,node);f.append(d);return node};
     const inp=(val,max)=>{const i=document.createElement("input");i.type="text";i.maxLength=max;i.value=val||"";return i};
     const title=fld("Должность",inp(v.title,80),true),company=fld("Компания",inp(v.company,60)),city=fld("Город",inp(v.city,40)),pay=fld("Оплата",inp(v.pay,40));
+    const jobFields=NR.jobFields(pay,city,v);
     const type=document.createElement("select");TYPES.forEach(x=>{const o=el("option",null,x);o.value=x;if(x===v.type)o.selected=true;type.append(o)});fld("Тип",type);
     const age=document.createElement("select");[14,16,18].forEach(x=>{const o=el("option",null,"с "+x+" лет");o.value=x;if(x===v.age_min)o.selected=true;age.append(o)});fld("Берём с",age);
     if(v.status==="approved"&&(v.age_min===18||v.age_min===14||v.age_min===16)){
@@ -713,7 +764,8 @@ summary+*{margin-top:12px}
     const err=el("p","err");err.hidden=true;f.append(err);
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();const s=el("button","btn btn-primary","Сохранить и отправить");s.type="submit";row.append(c,s);f.append(row);
     f.addEventListener("submit",async e=>{e.preventDefault();
-      const p={title:title.value.trim(),company:company.value.trim(),city:city.value.trim(),pay:pay.value.trim(),type:type.value,age_min:+age.value,remote:remote.checked,description:desc.value.trim(),contact:contact.value.trim()};
+      const job=jobFields(err);if(!job)return;
+      const p={...job,adult:age.value==="18",title:title.value.trim(),company:company.value.trim(),city:city.value.trim(),type:type.value,age_min:+age.value,remote:remote.checked,description:desc.value.trim(),contact:contact.value.trim()};
       if(p.title.length<3||!/[а-яёa-z]{3}/i.test(p.title)||!(/^(?:\+?\d[\d ()-]{8,18}\d|@[a-z0-9_]{5,32}|[^\s@]+@[^\s@]+\.[^\s@]+)$/i.test(p.contact))||(!p.city&&!p.remote)){err.textContent="Заполни должность, город (или «удалённо») и контакт.";err.hidden=false;return}
       s.disabled=true;const {error}=await sb.rpc("my_vacancy_update",{vid:v.id,k:k,p});s.disabled=false;
       if(error){err.textContent=error.message?.includes("listing fee locked")?"Для смены тарифа создайте новую вакансию.":"Не сохранилось. Попробуй ещё раз.";err.hidden=false;return}
