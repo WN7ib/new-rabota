@@ -88,6 +88,19 @@ summary{cursor:pointer;font-weight:600}
 #main .empty h3{font-size:19px}#main .empty p{font-size:15px}#main .empty a{text-decoration:none}
 #main .meta{margin:0 0 10px}#main .meta strong{color:var(--ink);font-size:19px}
 #main .card:not(.open) .actions>*:not(:first-child):not(.link):not(.fav){display:none}
+#friends{margin:14px 0;padding:15px 16px;border-radius:var(--r);border:1px solid color-mix(in srgb,#37bba7 46%,var(--line));background:linear-gradient(115deg,#27c9b61c,transparent),var(--surface);color:var(--ink)}
+#friends .fr-line,#friend-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+#friend-title{margin:0;font:600 18px var(--f-body)}
+#friends a,#friends button{color:var(--accent);font-size:14px;font-weight:600;text-decoration:none}
+#friends p,#friends small{font-size:14px;line-height:1.4;margin:6px 0}
+#friends small,#friends dt{color:var(--muted)}
+#friends dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+#friends dt{font-size:13px}
+#friends dd{margin:2px 0;font-size:19px;font-weight:600;overflow-wrap:anywhere}
+#friends button{cursor:pointer;border:none;background:var(--chip);border-radius:22px;min-height:42px;padding:8px 12px;flex:1 1 auto}
+#friends #fr-copy{background:#8de7d9;color:#082a33}
+#fr-url{width:100%;margin-top:8px}
+@media(max-width:580px){#friends dl{grid-template-columns:repeat(2,minmax(0,1fr))}#friends button{font-size:13px;padding:8px}#friend-title{font-size:17px}}
 </style>
 <script>window.addEventListener("beforeinstallprompt",e=>e.preventDefault())</script>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
@@ -116,7 +129,7 @@ summary{cursor:pointer;font-weight:600}
         <a href="app.html">📲 Приложение</a>
         <a href="resume.html">Резюме</a>
         <a href="guide.html">Гид подростку</a>
-        <a href="cabinet.html#friends">Пригласи друга</a>
+        <a href="#friends">Пригласи друга</a>
         <a href="about.html">О проекте</a>
       </nav>
       <button class="btn btn-mark" id="openForm" type="button">＋ Разместить смену или вакансию</button>
@@ -184,6 +197,19 @@ summary{cursor:pointer;font-weight:600}
     <label class="check"><input type="checkbox" id="remote"> Только удалённо</label>
   </form>
 
+  <section id="friends" aria-labelledby="friend-title">
+    <div class="fr-line"><h2 id="friend-title"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M2 21v-2a7 6 0 0 1 14 0v2M19 8v6m-3-3h6"/></svg>Пригласи друга</h2>
+    <a href="cabinet.html#friends" id="fr-account">Войти →</a></div>
+    <p>Получай 10% от оплаты услуг друзьями и 5% от оплаты их друзьями.</p>
+    <div id="fr-stats" hidden>
+      <dl><div><dt>Ты пригласил</dt><dd></dd></div><div><dt>Друзья друзей</dt><dd></dd></div>
+      <div><dt>Начислено</dt><dd></dd></div><div><dt>К выводу</dt><dd></dd></div></dl>
+      <div class="fr-line"><button type="button" id="fr-copy">Скопировать ссылку</button><button type="button" id="fr-share">Поделиться</button></div>
+      <input id="fr-url" aria-label="Твоя ссылка" readonly hidden>
+    </div>
+    <small id="fr-state" role="status">Войди, чтобы получить ссылку и увидеть статистику.</small>
+    <button type="button" id="fr-retry" hidden>Обновить</button>
+  </section>
   <div class="filters">
     <div class="group" id="ageGroup" aria-label="Мой возраст">
       <span class="lbl">Мне</span>
@@ -274,6 +300,47 @@ summary{cursor:pointer;font-weight:600}
 <script defer src="common.js?v=work1"></script>
 <script defer src="mascot.js?v=3"></script>
 <script defer src="app.js?v=26work1"></script>
+<script>
+addEventListener("DOMContentLoaded",()=>{
+ const get=id=>document.getElementById("fr-"+id),read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
+ const state=get("state"),stats=get("stats"),link=get("url"),account=get("account"),retry=get("retry");
+ const money=n=>(n/100).toLocaleString("ru-RU",{maximumFractionDigits:2})+" ₽";
+ let version=0,owner=null;
+ async function refresh(){
+  const n=++version,t=read("nr-emp"),invite=read("nr-invite");
+  if(!t||owner!==t){stats.hidden=true;link.hidden=true;link.value="";account.textContent="Войти →";owner=null}
+  retry.hidden=true;
+  if(!t){state.textContent="Войди, чтобы получить ссылку и увидеть статистику.";return}
+  account.textContent="Кабинет →";
+  if(invite){state.textContent="Открой кабинет, чтобы принять приглашение и увидеть статистику.";return}
+  if(stats.hidden)state.textContent="Загружаем статистику…";
+  try{
+   const {data:d,error}=await NR.sb.rpc("nr_friends_account",{t});
+   if(n!==version||read("nr-emp")!==t)return;
+   if(error||!d?.code)throw Error();
+   owner=t;link.value="https://newrabota.site/cabinet.html?invite="+d.code+"#friends";
+   const values=[d.direct,d.second,money(d.earned),money(d.available)];
+   stats.querySelectorAll("dd").forEach((x,i)=>x.textContent=values[i]);
+   stats.hidden=false;account.textContent=d.available?"Вывести →":"Кабинет →";
+   state.textContent=d.last?("Заявка на "+money(d.last.cents)+" · "+({pending:"на проверке",processing:"в работе",paid:"выплачено",rejected:"отклонена"})[d.last.state]):"";
+  }catch{
+   if(n!==version)return;
+   stats.hidden=true;state.textContent="Не удалось получить статистику. Проверь вход в кабинет.";retry.hidden=false;
+  }
+ }
+ retry.onclick=refresh;
+ get("copy").onclick=async()=>{
+  try{await navigator.clipboard.writeText(link.value);NR.toast("Ссылка скопирована")}
+  catch{link.hidden=false;link.select();NR.toast("Скопируй выделенную ссылку")}
+ };
+ get("share").hidden=!navigator.share;
+ get("share").onclick=()=>navigator.share({title:"New.работа",text:"Присоединяйся к New.работе",url:link.value}).catch(e=>{if(e.name!=="AbortError")get("copy").click()});
+ addEventListener("storage",e=>{if(!e.key||["nr-emp","nr-invite"].includes(e.key))refresh()});
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)refresh()});
+ addEventListener("pageshow",e=>{if(e.persisted)refresh()});
+ refresh();
+});
+</script>
 </body>
 </html>
 
