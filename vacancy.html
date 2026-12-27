@@ -24,7 +24,7 @@
 <footer class="foot"><div class="wrap"><span>© 2026 New.работа<span id="support"></span></span><span><a href="guide.html" style="color:var(--muted)">Гид подростку</a> · <a href="about.html" style="color:var(--muted)">О проекте</a> · <a href="privacy.html" style="color:var(--muted)">Персональные данные</a></span></div></footer>
 <script src="vendor/supabase.js?v=1"></script>
 <script src="config.js?v=2"></script>
-<script src="common.js?v=6"></script>
+<script src="common.js?v=work1"></script>
 <script>
 (async function(){
   const {sb, el} = NR; const page=document.getElementById("page");
@@ -37,7 +37,7 @@
   if(!/^[0-9a-f-]{36}$/i.test(id)){noindex();fail("Вакансия не найдена");return}
   if(!sb){fail("Не удалось загрузить вакансию");return}
   const base="id,created_at,title,company,city,type,age_min,pay,remote,description,contact";
-  let {data,error}=await sb.from("vacancies").select(base+",verified,expires_at,employer_id,adult,urgent_pay,urgent_until").eq("id",id).eq("status","approved").maybeSingle();   // шаг 31
+  let {data,error}=await sb.from("vacancies").select(base+",verified,expires_at,employer_id,adult,urgent_pay,urgent_until,work_address,lat,lng").eq("id",id).eq("status","approved").maybeSingle();   // шаг 31
   if(error)({data,error}=await sb.from("vacancies").select(base+",verified,expires_at,employer_id,adult").eq("id",id).eq("status","approved").maybeSingle());
   if(error)({data,error}=await sb.from("vacancies").select(base+",verified,expires_at,employer_id").eq("id",id).eq("status","approved").maybeSingle());   // база без migration-20
   if(error)({data,error}=await sb.from("vacancies").select(base+",verified,expires_at").eq("id",id).eq("status","approved").maybeSingle());
@@ -69,6 +69,7 @@
   const row=(k,val)=>{if(!val)return;kv.append(el("dt",null,k),el("dd",null,val))};
   row("Оплата",v.pay||"по договорённости");
   row("Где",[v.city,v.remote?"можно удалённо":null].filter(Boolean).join(", "));
+  if(v.work_address||v.lat!=null){const dd=el("dd");dd.append(NR.workLink(v));kv.append(el("dt",null,"Адрес"),dd)}
   row("Возраст",v.adult?"для взрослых, с 18 лет":"с "+v.age_min+" лет");
   row("Актуально",expired?"срок истёк":v.expires_at?NR.expiryText(v.expires_at):null);
   row("Опубликовано",new Date(v.created_at).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"}));
