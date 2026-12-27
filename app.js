@@ -51,6 +51,7 @@
     if(v.expires_at)tags.append(el("span","date t-exp",NR.expiryText(v.expires_at)));
     tags.append(el("span","date",ago(v.created_at)));
     c.append(tags);
+    if(v.work_address||v.lat!=null){const place=NR.workLink(v);place.style.gridColumn="1/-1";c.append(place)}
     if(v.description)c.append(el("p","desc",v.description));
     const ct=el("div","contact");ct.append(el("span","lbl","Отклик"),el("code",null,v.contact||"не указан"));c.append(ct);
     const act=el("div","actions");
@@ -138,14 +139,16 @@
   $("#openForm").onclick=chooseForm;$("#cancelForm").onclick=closeForm;
   sheet.addEventListener("click",e=>{if(e.target===sheet)closeForm()});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sheet.hidden)closeForm()});
+  const jobFields=NR.jobFields?.($("#f-pay"),$("#f-city"));
   $("#vacForm").addEventListener("submit",async e=>{
     e.preventDefault();
     if($("#f-website").value)return;
     if(Date.now()-ls.get("nr-last",0)<60000){err.textContent="Подожди минуту перед следующей вакансией.";err.hidden=false;return}
     const v=id=>$(id).value.trim();
     if(!["14","16","18"].includes($("#f-age").value)){err.hidden=false;err.textContent="Выберите, с какого возраста принимаете на работу.";$("#f-age").focus();return}
+    const job=jobFields?jobFields(err):{pay:v("#f-pay")||null};if(!job)return;
     const exp=new Date(Date.now()+(+$("#f-exp").value)*864e5);
-    const data={title:v("#f-title"),company:v("#f-company")||null,city:v("#f-city")||null,type:$("#f-type").value,age_min:+$("#f-age").value,adult:$("#f-age").value==="18",pay:v("#f-pay")||null,remote:$("#f-remote").checked,weekend:$("#f-weekend").checked,split:$("#f-split").checked,description:v("#f-desc")||null,contact:v("#f-contact"),status:"pending",expires_at:exp.toISOString().slice(0,10)};
+    const data={title:v("#f-title"),company:v("#f-company")||null,city:v("#f-city")||null,type:$("#f-type").value,age_min:+$("#f-age").value,adult:$("#f-age").value==="18",...job,remote:$("#f-remote").checked,weekend:$("#f-weekend").checked,split:$("#f-split").checked,description:v("#f-desc")||null,contact:v("#f-contact"),status:"pending",expires_at:exp.toISOString().slice(0,10)};
     const miss=[];if(!/[а-яёa-z]/i.test(data.title)||data.title.length<2)miss.push("должность");if((!data.city&&!data.remote)||(data.city&&!/[а-яёa-z]/i.test(data.city)))miss.push("город или «удалённо»");if(data.contact.length<3)miss.push("контакт для отклика");
     if(miss.length){err.textContent="Заполни: "+miss.join(", ")+".";err.hidden=false;return}
     const btn=$("#submitForm");btn.disabled=true;btn.textContent="Отправляю…";
@@ -190,7 +193,7 @@
     const timer=setTimeout(()=>{if(!state.ready)refreshMeta("Не удаётся загрузить вакансии. Проверь интернет.")},10000);
     const base="id,created_at,title,company,city,type,age_min,pay,remote,description,contact";
     const q=cols=>sb.from("vacancies").select(cols).eq("status","approved").or("expires_at.is.null,expires_at.gte."+today()).order("created_at",{ascending:false}).limit(500);
-    let {data,error}=await q(base+",pinned,pinned_until,verified,expires_at,employer_id,weekend,split,adult,urgent_pay,urgent_until");   // шаг 31
+    let {data,error}=await q(base+",pinned,pinned_until,verified,expires_at,employer_id,weekend,split,adult,urgent_pay,urgent_until,work_address,lat,lng");   // шаг 31
     if(error)({data,error}=await q(base+",pinned,pinned_until,verified,expires_at,employer_id,weekend,split,adult"));
     if(error)({data,error}=await q(base+",pinned,pinned_until,verified,expires_at,employer_id,weekend,split"));   // база без migration-20
     if(error)({data,error}=await q(base+",pinned,pinned_until,verified,expires_at,employer_id"));
