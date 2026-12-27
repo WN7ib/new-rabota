@@ -197,9 +197,41 @@ summary+*{margin-top:12px}
       if(!acceptAccess(r,session))toast(messages[r.error]||messages.vk);
     }catch{toast(messages.vk)}
   }
+  let accountCheck=0, retryPending=false;
+  window.addEventListener("online",()=>{if(retryPending)render()});
   async function account(){
+    const check=++accountCheck;
+    retryPending=false;
     acc.textContent="";
-    if(T){const {data}=await sb.rpc("emp_me",{t:T});ME=data&&data[0];if(!ME){T="";ls.set("nr-emp","")}}
+    ME=null;
+    if(T){
+      const session=T;
+      tabsEl.hidden=true;
+      acc.append(el("p","hint","Проверяем вход…"));
+      // Only a successful empty result means the server rejected this session.
+      for(let attempt=0;attempt<2;attempt++){
+        if(attempt)await new Promise(resolve=>setTimeout(resolve,1200));
+        if(check!==accountCheck||session!==T)return null;
+        let result;
+        try{result=await sb.rpc("emp_me",{t:session})}catch{continue}
+        if(check!==accountCheck||session!==T)return null;
+        const saved=ls.get("nr-emp",session);
+        if(saved!==session){T=saved;return account()}
+        if(result?.status!==200||result.error||!Array.isArray(result.data))continue;
+        if(result.data.length===0){T="";ls.set("nr-emp","");break}
+        if(result.data[0]?.id){ME=result.data[0];break}
+      }
+      if(check!==accountCheck)return null;
+      acc.textContent="";
+      if(T&&!ME){
+        retryPending=true;
+        const panel=el("div","panel");
+        panel.append(el("p","hint","Не удалось проверить вход. Проверь соединение и попробуй ещё раз."),
+          actionButton("Повторить проверку",render,true));
+        acc.append(panel);
+        return null;
+      }
+    }
     if(!T){
       const p=el("div","panel");p.append(el("h2",null,"Войти в кабинет"),el("p","hint","Вход по почте, телефону или логину с паролем. Для уведомлений в боте используй Telegram."));
       const methods=el("div","nr-auth");p.append(methods);passwordPanel(methods,false);
@@ -252,6 +284,7 @@ summary+*{margin-top:12px}
     cab.textContent="";
     if(!sb){cab.append(el("div","empty","Сайт не подключён к базе."));return}
     const logged=await account();
+    if(logged===null)return;
     if(location.hash==="#post"){
       if(logged){location.replace("./#add");return}
       cab.append(el("p","hint","Войдите или зарегистрируйтесь для подачи вакансии. Первая одобренная вакансия бесплатна, далее за 30 дней — 500 ₽ для 14+ и 16+, 800 ₽ для 18+."));return
