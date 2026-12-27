@@ -7,7 +7,7 @@ on:
     - cron: "23 */6 * * *"
   push:
     branches: [main]
-    paths: ["tools/sitemap.mjs", ".github/workflows/sitemap.yml"]
+    paths: ["tools/sitemap.mjs", "tools/indexnow.mjs", "tools/indexnow.test.mjs", ".github/workflows/sitemap.yml"]
 
 permissions:
   contents: write
@@ -20,9 +20,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - run: node tools/indexnow.test.mjs
+      - run: cp sitemap.xml "$RUNNER_TEMP/before.xml"
       - run: node tools/sitemap.mjs
       - name: Сохранить
         run: |
           if git diff --quiet -- sitemap.xml; then echo "без изменений"; exit 0; fi
           git config user.name "new-rabota-bot"; git config user.email "actions@users.noreply.github.com"
           git add sitemap.xml && git commit -m "Карта сайта обновлена" && git push
+      - name: Уведомить Яндекс об изменении списка вакансий
+        run: node tools/indexnow.mjs "$RUNNER_TEMP/before.xml"
