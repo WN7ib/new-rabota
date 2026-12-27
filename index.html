@@ -71,6 +71,7 @@
 
 <link rel="canonical" href="https://newrabota.site/">
 <style>
+.card .pay{max-width:clamp(98px,32vw,220px);white-space:normal;overflow-wrap:anywhere}
 .topnav a.nav-biz{background:#88e6d8;color:#062b35}
 .topnav a.nav-biz:hover{background:#aff7ea}
 .topnav a.nav-biz:focus-visible{outline:3px solid white;outline-offset:3px}
@@ -89,6 +90,7 @@ summary{cursor:pointer;font-weight:600}
 #main .card:not(.open) .actions>*:not(:first-child):not(.link):not(.fav){display:none}
 </style>
 <script>window.addEventListener("beforeinstallprompt",e=>e.preventDefault())</script>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 </head>
 <body>
 <header class="top">
@@ -114,6 +116,7 @@ summary{cursor:pointer;font-weight:600}
         <a href="app.html">📲 Приложение</a>
         <a href="resume.html">Резюме</a>
         <a href="guide.html">Гид подростку</a>
+        <a href="cabinet.html#friends">Пригласи друга</a>
         <a href="about.html">О проекте</a>
       </nav>
       <button class="btn btn-mark" id="openForm" type="button">＋ Разместить смену или вакансию</button>
@@ -245,7 +248,7 @@ summary{cursor:pointer;font-weight:600}
       <select id="f-type"><option>Подработка</option><option>Стажировка</option><option>Частичная</option><option>Полная</option><option>Разовая</option><option>Проект</option><option>Волонтёрство</option></select></div>
     <div class="field"><label for="f-age">Берём с</label>
       <select id="f-age" required aria-describedby="ageRate"><option value="" selected disabled>Выберите возраст</option><option value="14">С 14 лет</option><option value="16">С 16 лет</option><option value="18">С 18 лет</option></select><small id="ageRate" aria-live="polite">Выберите минимальный возраст кандидата</small></div>
-    <div class="field"><label for="f-pay">Оплата</label><input id="f-pay" type="text" maxlength="40" placeholder="250 ₽/час"></div>
+    <div class="field"><label for="f-pay">Оплата</label><input id="f-pay" type="text" maxlength="40" placeholder="Сумма и период оплаты"></div>
     <input type="hidden" id="f-exp" value="30">
     <label class="check" style="align-self:end"><input type="checkbox" id="f-remote"> Можно удалённо</label>
     <label class="check full" style="white-space:normal"><input type="checkbox" id="f-weekend"> Работа в выходные (Сб–Вс)</label>
@@ -265,11 +268,12 @@ summary{cursor:pointer;font-weight:600}
 </datalist>
 <div class="toast" id="toast" hidden></div>
 
+<script defer src="vendor/leaflet/leaflet.js"></script>
 <script defer src="vendor/supabase.js?v=1"></script>
 <script defer src="config.js?v=2"></script>
-<script defer src="common.js?v=6"></script>
+<script defer src="common.js?v=work1"></script>
 <script defer src="mascot.js?v=3"></script>
-<script defer src="app.js?v=26classic"></script>
+<script defer src="app.js?v=26work1"></script>
 </body>
 </html>
 
