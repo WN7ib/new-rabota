@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/webp" href="/newnet/logo-light.webp">
+<meta property="og:image" content="https://newrabota.site/newnet/logo-light.webp">
+<meta property="og:image:alt" content="Логотип NewNet">
 <title>NewNet — проекты Никиты Ягодина в Саратове | New.работа, NEWI и New.shop</title>
 <meta name="description" content="NewNet объединяет проекты Никиты Ягодина из Саратова. Найдите первую подработку с 14 лет на New.работа и узнайте, как развиваются ИИ-помощница NEWI и магазин New.shop.">
 <link rel="canonical" href="https://newrabota.site/newnet/">
@@ -16,7 +19,7 @@
  "@context":"https://schema.org",
  "@graph":[
   {"@type":"AboutPage","url":"https://newrabota.site/newnet/","name":"NewNet — проекты Никиты Ягодина","inLanguage":"ru-RU","mainEntity":{"@id":"https://newrabota.site/newnet/#organization"}},
-  {"@type":"Organization","@id":"https://newrabota.site/newnet/#organization","name":"NewNet","alternateName":"New.Net","url":"https://newrabota.site/newnet/","founder":{"@type":"Person","@id":"https://newrabota.site/nikita-yagodin.html#person","name":"Никита Ягодин","url":"https://newrabota.site/nikita-yagodin.html"},"location":{"@type":"City","name":"Саратов"},"brand":[{"@type":"Brand","name":"New.работа","url":"https://newrabota.site/"},{"@type":"Brand","name":"NEWI"},{"@type":"Brand","name":"New.shop"}]}
+  {"@type":"Organization","@id":"https://newrabota.site/newnet/#organization","name":"NewNet","alternateName":"New.Net","url":"https://newrabota.site/newnet/","logo":"https://newrabota.site/newnet/logo-light.webp","founder":{"@type":"Person","@id":"https://newrabota.site/nikita-yagodin.html#person","name":"Никита Ягодин","url":"https://newrabota.site/nikita-yagodin.html"},"location":{"@type":"City","name":"Саратов"},"brand":[{"@type":"Brand","name":"New.работа","url":"https://newrabota.site/"},{"@type":"Brand","name":"NEWI"},{"@type":"Brand","name":"New.shop"}]}
  ]
 }
 </script>
@@ -25,13 +28,15 @@
 body{margin:0;background:#f3f6fc;color:#101e40;font:17px/1.55 system-ui,sans-serif}
 main,header,footer{width:min(1080px,91%);margin:auto}
 header,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:24px 0;font-size:15px}
-header b{font-size:23px;letter-spacing:-1px}
+header img{vertical-align:middle;margin-right:9px;border-radius:13px}header b{font-size:23px;letter-spacing:-1px}
 a{color:#1359c3;text-underline-offset:4px}
 a:hover{color:#0a377c}
 .hero{background:#101e40;color:white;position:relative;overflow:hidden;isolation:isolate}
 section,article{padding:clamp(22px,4vw,48px);border-radius:24px}
-.hero svg{position:absolute;width:42%;height:100%;top:0;right:0;z-index:-1}
-.hero p{max-width:61%;margin-bottom:0;color:#dce8ff;font-size:clamp(17px,2vw,21px)}
+.hero{background:#091324;display:grid;grid-template-columns:1fr 33%;align-items:center;column-gap:4%}
+.hero img{width:100%;height:auto;grid-column:2;grid-row:1/3;border-radius:50%}
+.hero h1{align-self:end}.hero p{align-self:start}
+.hero p{margin-bottom:0;color:#dce8ff;font-size:clamp(17px,2vw,21px)}
 h1,h2,h3,p{margin:0}
 h1{font-size:clamp(54px,8vw,96px);line-height:1.12;letter-spacing:-.06em}
 h1 span,header span{color:#408aff}
@@ -47,17 +52,14 @@ small{color:#1e57b0;font-size:13px;font-weight:650}
 .btn{display:inline-block;padding:12px 18px;background:#145ed1;color:white;text-decoration:none;border-radius:12px;font-weight:600}
 .btn:hover{color:white;background:#104699}
 nav{display:flex;align-items:center;gap:15px 24px;flex-wrap:wrap}
-@media(max-width:700px){.grid{grid-template-columns:1fr}.hero p{max-width:none}.hero svg{opacity:.18;width:65%}article{padding:21px}footer{align-items:start;flex-direction:column}}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.hero p{max-width:none}.hero{display:flex;flex-direction:column;text-align:center}.hero img{width:min(54%,180px)}.hero h1,.hero p{align-self:center}.hero h1{font-size:clamp(38px,12vw,60px)}article{padding:21px}footer{align-items:start;flex-direction:column}}
 </style>
 </head>
 <body>
-<header><b>New<span>Net</span></b><a href="#projects">Проекты ↓</a></header>
+<header><b><img src="/newnet/logo-light.webp" width="44" height="44" alt="">New<span>Net</span></b><a href="#projects">Проекты ↓</a></header>
 <main>
 <section class="hero">
-<svg viewBox="0 0 400 300" aria-hidden="true" fill="none">
-<path stroke="#357cff" stroke-width="26" stroke-linejoin="round" d="M90 220V76L205 220V76L320 220V76"/>
-<g fill="#b6d7ff"><circle cx="90" cy="220" r="16"/><circle cx="320" cy="76" r="16"/></g>
-</svg>
+<img src="/newnet/logo-dark.webp" alt="Логотип NewNet" width="640" height="640">
 <h1>New<span>Net</span></h1>
 <p>NewNet объединяет проекты Никиты Ягодина из Саратова. Здесь можно найти первую подработку и узнать, как развиваются NEWI и New.shop.</p>
 </section>
@@ -76,7 +78,7 @@ nav{display:flex;align-items:center;gap:15px 24px;flex-wrap:wrap}
 </article>
 <article>
 <small>Цифровые товары · В разработке</small>
-<h3>New.shop</h3>
+<h3><img src="/newnet/logo-dark.webp" width="42" height="42" alt="" style="border-radius:50%;vertical-align:middle;margin-right:10px">New.shop</h3>
 <p>Магазин цифровых товаров в Telegram. Работаем над тем, чтобы покупатель мог выбрать товар, оплатить заказ и получить его в одном чате.</p>
 </article>
 </div>
