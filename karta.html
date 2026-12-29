@@ -281,7 +281,7 @@ a.btn{text-decoration:none}
   function bindRows(){C.querySelectorAll("[data-ev]").forEach(x=>x.onclick=()=>open(EV.find(e=>e.id===x.dataset.ev)));C.querySelectorAll("[data-co]").forEach(x=>x.onclick=()=>open(companies().find(c=>c.id===x.dataset.co)))}
   function listVac(){
     sel=null;window.__sel="list";syncBack();setMin(false);const cos=companies().filter(pass);
-    C.innerHTML=`<div class="ttl"><div><h2>Вакансии Саратова</h2><div class="sub">Нажми на работодателя — вакансии и отзывы</div></div><button class="pill" id="back">‹ Назад</button></div><div class="klist" style="margin-top:10px">${cos.map(coRow).join("")||'<div class="sub">Ничего не нашлось.</div>'}</div>`;
+    C.innerHTML=`<div class="ttl"><div><h2>Вакансии Саратова</h2><div class="sub">Твоя первая работа начинается здесь.</div><div class="sub">Нажми на работодателя — вакансии и отзывы</div></div><button class="pill" id="back">‹ Назад</button></div><div class="klist" style="margin-top:10px">${cos.map(coRow).join("")||'<div class="sub">Ничего не нашлось.</div>'}</div>`;
     bindRows();$("#back").onclick=home;
   }
   function summary(o){
