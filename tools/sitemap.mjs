@@ -22,6 +22,7 @@ async function vacancies(){
 const today=new Date().toISOString().slice(0,10);
 const pages=["","events.html","map.html","karta.html","app.html","resume.html","guide.html",
   "consent.html","business.html","about.html","links.html","nikita-yagodin.html","newnet/","novye/"];
+if(new Set(pages).size!==pages.length) throw Error("Duplicate static URL in sitemap");
 const live=(await vacancies()).filter(v=>!v.expires_at||v.expires_at>=today);
 const rows=pages.concat(live.map(v=>"vacancy.html?id="+v.id))
   .map(path=>`<url><loc>${SITE}${path}</loc></url>`);
