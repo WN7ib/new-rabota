@@ -75,7 +75,7 @@ summary+*{margin-top:12px}
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/supabase.js?v=1"></script>
 <script src="config.js?v=2"></script>
-<script src="common.js?v=work1"></script>
+<script src="common.js?v=pilot3012"></script>
 <script src="geo.js"></script>
 <script>
 (function(){
@@ -329,7 +329,7 @@ summary+*{margin-top:12px}
     if(logged===null)return;
     if(location.hash==="#post"){
       if(logged){location.replace("./#add");return}
-      cab.append(el("p","hint","Войдите или зарегистрируйтесь для подачи вакансии. Первая одобренная вакансия бесплатна, далее за 30 дней — 500 ₽ для 14+ и 16+, 800 ₽ для 18+."));return
+      cab.append(el("p","hint","Войдите или зарегистрируйтесь для подачи вакансии. Публикация на 30 дней бесплатна после проверки. За принятого через кабинет кандидата на разовую или временную работу — 500 ₽ в возрасте 14–17 лет и 800 ₽ с 18 лет. Стажировка или постоянная работа — 1 000 ₽. Для соискателей всё бесплатно."));return
     }
     document.getElementById("bylink").hidden=logged&&TAB!=="vac";
     if(!logged&&TAB==="shifts"){cab.append(el("p","hint","Войди в кабинет выше, чтобы увидеть свои заказы и оплатить их."));return;}
@@ -394,10 +394,10 @@ summary+*{margin-top:12px}
       // заказы продвижения
       const {data:os,error:oe}=await sb.rpc("my_orders",{vid:v.id,k:it.k});
       if(!oe&&os&&os.length){const ol=el("div","hint");ol.style.marginTop="8px";
-        ol.append(el("b",null,"Заказы: "),document.createTextNode(os.map(o=>(o.product==="listing"?"Публикация":PROD[o.product])+" — "+OST[o.status]).join("; ")));box.append(ol);
-        for(const paid of os.filter(o=>o.status==="paid"&&["listing","top7","urgent","verify","business"].includes(o.product))){
+        ol.append(el("b",null,"Заказы: "),document.createTextNode(os.map(o=>(o.product==="listing"?"Публикация":(o.product==="hire"?"Приём кандидата":PROD[o.product]))+" — "+OST[o.status]).join("; ")));box.append(ol);
+        for(const paid of os.filter(o=>o.status==="paid"&&["hire","listing","top7","urgent","verify","business"].includes(o.product))){
           const holder=el("div","acts");box.append(holder);
-          const receipt=el("button","btn btn-sm btn-ghost","Чек · "+(paid.product==="listing"?"Публикация":PROD[paid.product])+" · "+paid.id.slice(0,8));receipt.type="button";
+          const receipt=el("button","btn btn-sm btn-ghost","Чек · "+(paid.product==="listing"?"Публикация":(paid.product==="hire"?"Приём кандидата":PROD[paid.product]))+" · "+paid.id.slice(0,8));receipt.type="button";
           receipt.onclick=async()=>{
             receipt.disabled=true;
             const result=await payCall({action:"receipt",order:paid.id,vid:v.id,k:it.k});
@@ -411,10 +411,10 @@ summary+*{margin-top:12px}
           };holder.append(receipt);
         }
         const un=os.filter(o=>o.status==="new"||o.status==="invoiced");
-        for(const o of un){if(o.product==="listing"&&v.status!=="awaiting_payment")continue;const pr=el("div","acts");pr.style.marginTop="6px";pr.append(el("span","hint","Заказ "+o.id.slice(0,8)+": "+(o.product==="listing"?"Публикация":PROD[o.product])+" — "+Number(o.price).toLocaleString("ru-RU")+" ₽ "));
-          if(["listing","top7","urgent","verify","business"].includes(o.product)){
+        for(const o of un){if(o.product==="listing"&&v.status!=="awaiting_payment")continue;const pr=el("div","acts");pr.style.marginTop="6px";pr.append(el("span","hint","Заказ "+o.id.slice(0,8)+": "+(o.product==="listing"?"Публикация":(o.product==="hire"?"Приём кандидата":PROD[o.product]))+" — "+Number(o.price).toLocaleString("ru-RU")+" ₽ "));
+          if(["hire","listing","top7","urgent","verify","business"].includes(o.product)){
             const total=Number(o.price).toLocaleString("ru-RU")+" ₽";
-            const legacy=!!o.pay_tx&&!String(o.pay_tx).startsWith("yk:");
+            const legacy=!!o.pay_tx&&!String(o.pay_tx).startsWith("yk:")&&!String(o.pay_tx).startsWith("retry:");
             if(legacy)pr.append(el("span","hint","По этому заказу уже создан старый счёт. Используй «Проверить оплату» или обратись в поддержку."));
             else if((await paymentOptions)?.yookassa){
               const pay=el("button","btn btn-sm btn-primary","Оплатить через ЮKassa · "+total);pay.type="button";
@@ -427,6 +427,14 @@ summary+*{margin-top:12px}
                   pay.disabled=sbp.disabled=true;try{await payNow(o,v.id,it.k,method,btn)}finally{pay.disabled=sbp.disabled=false}};
                 pay.onclick=()=>start("smart",pay);sbp.onclick=()=>start("sbp",sbp);
                 if(o.status==="invoiced"){pay.textContent="Продолжить оплату · "+total;pr.append(terms,pay)}else pr.append(terms,pay,sbp);
+              }else if(o.product==="hire"){
+                const payHire=async method=>{
+                  if(!confirm("Оплатить "+total+" за принятого кандидата? Оплата физическим лицом через ЮKassa."))return;
+                  pay.disabled=sbp.disabled=true;
+                  try{await payNow(o,v.id,it.k,method,method==="sbp"?sbp:pay)}finally{pay.disabled=sbp.disabled=false}
+                };
+                pay.onclick=()=>payHire("smart");sbp.onclick=()=>payHire("sbp");
+                pr.append(pay);if(o.status==="new")pr.append(sbp);
               }else if(v.status==="approved")pr.append(pay,sbp);else pr.append(el("span","hint","Ожидайте одобрения действующей вакансии."));
             }else pr.append(el("span","hint","Онлайн-оплата ЮKassa временно недоступна. Попробуйте позже."));
             if(o.status==="invoiced"){
@@ -471,6 +479,8 @@ summary+*{margin-top:12px}
     const {data,error}=await sb.rpc("emp_apps",{t:T});
     if(error){cab.append(el("div","empty","Анкеты скоро заработают — модератор обновляет базу."));return}
     if(!data||!data.length){const e=el("div","empty");e.append(el("h3",null,"Анкет пока нет"),el("p",null,"Когда соискатель нажмёт «📝 Отправить анкету» у твоей вакансии, она появится здесь, а уведомление придёт в Telegram."));cab.append(e);return}
+    const quoteResult=await sb.rpc("nr_hire_quotes",{t:T});
+    const quotes=new Map((quoteResult.data||[]).map(x=>[x.application_id,x]));
     let unr={};try{const u=await sb.rpc("emp_chat_unread",{t:T});(u.data||[]).forEach(x=>unr[x.application_id]=x.n)}catch(_){}
     for(const a of data){
       const box=el("article","vac app");
@@ -482,8 +492,27 @@ summary+*{margin-top:12px}
       const cl=el(c.href?"a":"button","btn btn-sm btn-primary",c.href?c.label+": "+a.contact:"Скопировать контакт: "+a.contact);
       if(c.href){cl.href=c.href;cl.target="_blank";cl.rel="noopener";cl.style.textDecoration="none"}else{cl.type="button";cl.onclick=()=>NR.copy(a.contact)}
       acts.append(cl);
-      const st=(t,v)=>{const b=el("button","btn btn-sm btn-ghost",t);b.type="button";b.onclick=async()=>{await sb.rpc("emp_app_status",{t:T,aid:a.id,p_status:v});render()};acts.append(b)};
-      if(a.status!=="accepted")st("✅ Принять","accepted");if(a.status!=="rejected")st("✖ Отказать","rejected");
+      const q=quotes.get(a.id);
+      if(q?.order_id){
+        const link=el("a","btn btn-sm btn-ghost",q.order_status==="paid"?"Оплачено · "+q.price+" ₽":"К оплате · "+q.price+" ₽ · № "+q.order_id.slice(0,8));
+        link.href="cabinet.html#vac";acts.append(link);
+      }else if(a.status!=="accepted"){
+        if(q?.price!=null&&a.age){
+          const accept=el("button","btn btn-sm btn-primary","Принять · "+q.price+" ₽");accept.type="button";
+          accept.onclick=async()=>{
+            if(!confirm("Принять кандидата на вакансию «"+a.vacancy_title+"»? "+(q.price?"Стоимость услуги "+q.price+" ₽. Заказ появится в разделе «Вакансии». Деньги автоматически не списываются.":"Без оплаты.")))return;
+            accept.disabled=true;
+            const result=await sb.rpc("nr_accept_hire",{t:T,aid:a.id,expected_price:q.price});
+            accept.disabled=false;
+            if(result.error){toast("Не удалось подтвердить приём. Проверьте возраст, срок вакансии и актуальную цену.");return}
+            toast(q.price?"Кандидат принят. Заказ № "+result.data.slice(0,8)+" в разделе «Вакансии».":"Кандидат принят");render();
+          };acts.append(accept);
+        }else acts.append(el("span","hint","Нужны возраст кандидата и подтверждённая цена. Обновите страницу."));
+        if(a.status!=="rejected"){
+          const reject=el("button","btn btn-sm btn-ghost","Отказать");reject.type="button";
+          reject.onclick=async()=>{const r=await sb.rpc("emp_app_status",{t:T,aid:a.id,p_status:"rejected"});if(r.error)toast("Не удалось обновить статус");else render()};acts.append(reject);
+        }
+      }
       const ch=el("button","btn btn-sm "+(unr[a.id]?"btn-primary":"btn-ghost"),"💬 Переписка"+(unr[a.id]?" ("+unr[a.id]+")":""));ch.type="button";ch.onclick=()=>chatWith(a);acts.append(ch);
       box.append(acts);cab.append(box);
     }

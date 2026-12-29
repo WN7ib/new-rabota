@@ -74,7 +74,7 @@
 <div class="toast" id="toast" hidden></div>
 <script src="vendor/supabase.js?v=1"></script>
 <script src="config.js?v=2"></script>
-<script src="common.js?v=6"></script>
+<script src="common.js?v=pilot3012"></script>
 <script src="mascot.js?v=3"></script>
 <script>
 (function(){
@@ -108,7 +108,7 @@
     else if(!/\d{4}/.test(s.exp))t.push("В опыте укажи годы — так понятнее.");
     if(s.sk.length+(s.skills2?1:0)<3)t.push("Отметь хотя бы 3 навыка.");
     if(!s.about)t.push("Добавь 1–2 предложения о себе: какой ты и зачем тебе работа.");
-    if(s.age&&+s.age<16)t.push("Тебе меньше 16 — понадобится согласие родителя и органа опеки. Как оформить — в гиде.");
+    if(s.age&&+s.age<16)t.push("Уточни в гиде, чьё согласие нужно с учётом твоего возраста и образования.");
     if(!t.length)t.push("Отлично, резюме готово! Сохрани PDF и отправляй работодателям.");
     const ul=document.getElementById("tips");ul.textContent="";t.slice(0,3).forEach(x=>ul.append(el("li",null,x)));
     if(window.Mascot)Mascot.set(t.length===1&&/Отлично/.test(t[0])?"speak":"happy");

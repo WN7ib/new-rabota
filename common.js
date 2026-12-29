@@ -27,8 +27,19 @@
   /** Куда ведёт отклик: Telegram, телефон, почта, ВК или просто текст для копирования. */
   function contactLink(c){
     const t=(c||"").trim();
+    // Approved employer HTTPS destinations. Keep the original path and source tag.
+    if(/^https?:/i.test(t)){
+      try{
+        const u=new URL(t);
+        if(u.protocol==="https:"&&!u.username&&!u.password&&!u.port&&["rabota.x5.ru"].includes(u.hostname))
+          return {href:u.href,label:"Откликнуться на сайте работодателя",direct:true};
+      }catch{}
+      if(!/^https:\/\/(?:t\.me|telegram\.me|vk\.com|vk\.ru)\//i.test(t))
+        return {href:null,label:"Скопировать ссылку работодателя",copy:t};
+    }
+    if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(t))return {href:"mailto:"+t,label:"Написать на почту",copy:t};
     let m=t.match(/(?:t\.me\/|telegram\.me\/|@)([A-Za-z0-9_]{4,32})/); if(m) return {href:"https://t.me/"+m[1], label:"Написать в Telegram"};
-    m=t.match(/vk\.com\/([A-Za-z0-9_.]+)/i); if(m) return {href:"https://vk.com/"+m[1], label:"Написать во ВКонтакте"};
+    m=t.match(/vk\.(?:com|ru)\/([A-Za-z0-9_.]+)/i); if(m) return {href:"https://vk.com/"+m[1], label:"Написать во ВКонтакте"};
     m=t.match(/[\w.+-]+@[\w-]+\.[\w.]+/); if(m) return {href:"mailto:"+m[0], label:"Написать на почту", copy:m[0]};
     const d=t.replace(/[^\d+]/g,""); if(d.replace(/\D/g,"").length>=10){ let p=d.replace(/\D/g,""); if(p.length===11&&p[0]==="8")p="7"+p.slice(1); if(p.length===10)p="7"+p; return {href:"tel:+"+p, label:"Позвонить", copy:"+"+p} }
     return {href:null, label:"Скопировать контакт", copy:t};
@@ -39,7 +50,7 @@
     const c=contactLink(v.contact);
     const a=el(c.href?"a":"button","respond","✉ Откликнуться");
     if(c.href){ a.href=c.href; if(/^https/.test(c.href)){a.target="_blank";a.rel="noopener"} } else a.type="button";
-    a.title=c.label;
+    a.title=c.label;if(c.direct){a.textContent=c.label;a.rel="noopener noreferrer";return a}
     a.addEventListener("click",()=>{ if(sb&&v.id) sb.rpc("vacancy_click",{vid:v.id}).then(()=>{},()=>{}); if(c.copy) copy(c.copy);
       // история откликов — для профиля (только в этом браузере)
       try{const h=JSON.parse(localStorage.getItem("nr-applied")||"[]").filter(x=>x.id!==v.id);h.unshift({id:v.id,t:v.title,c:v.city||(v.remote?"удалённо":""),at:Date.now()});localStorage.setItem("nr-applied",JSON.stringify(h.slice(0,50)))}catch(_){} });
@@ -48,6 +59,7 @@
 
   /** Анкета-отклик: уходит работодателю в кабинет и в Telegram (если у вакансии есть кабинет). */
   function applyButton(v){
+    if(contactLink(v.contact).direct)return document.createDocumentFragment();
     const b=el("button","btn btn-ghost btn-sm","📝 Отправить анкету"); b.type="button";
     b.addEventListener("click",()=>applyDialog(v)); return b;
   }
@@ -68,7 +80,7 @@
     f.addEventListener("submit",async e=>{ e.preventDefault();
       const a=parseInt(age.value,10);
       if(name.value.trim().length<2||contact.value.trim().length<3){err.textContent="Укажи имя и контакт.";err.hidden=false;return}
-      if(a&&a<(v.age_min||14)){err.textContent="На эту вакансию берут "+ageWord(v.age_min||14)+".";err.hidden=false;return}
+      if(!/^\d{2}$/.test(age.value.trim())||a<(v.age_min||14)){err.textContent="На эту вакансию берут "+ageWord(v.age_min||14)+".";err.hidden=false;return}
       send.disabled=true;
       const args={vid:v.id,p_name:name.value.trim(),p_age:a||null,p_contact:contact.value.trim(),p_message:msg.value.trim()};
       let {data:vcode,error}=await sb.rpc("apply_v",args);

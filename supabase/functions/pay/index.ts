@@ -24,7 +24,7 @@ const CORS = {
 };
 const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PROD: Record<string, string> = { listing:"Публикация на 30 дней", shift:"Смена под ключ", top7: "В топ на 7 дней", urgent: "Срочно + пост в канале", verify: "Значок «✓ проверен»", business: "Бизнес на месяц" };
+const PROD: Record<string, string> = { hire:"Приём кандидата", listing:"Публикация на 30 дней", shift:"Смена под ключ", top7: "В топ на 7 дней", urgent: "Срочно + пост в канале", verify: "Значок «✓ проверен»", business: "Бизнес на месяц" };
 
 async function db(method: string, path: string, body?: unknown): Promise<any> {
   const r = await fetch(`${SB}/rest/v1/${path}`, {
@@ -105,7 +105,7 @@ const shop = Deno.env.get("YOOKASSA_SHOP_ID")?.trim() || "1570229";
 // Секретный ключ читается только из Supabase Edge Function Secrets.
 const secret = (Deno.env.get("YOOKASSA_SECRET_KEY") || Deno.env.get("YOOKASSA_LIVE_KEY_1570229") || "").trim();
 const enabled = !!secret?.startsWith("live_") && Deno.env.get("YOOKASSA_DISABLED") !== "yes";
-const promo = (o:any) => ["listing","top7","urgent","verify","business"].includes(o.product);
+const promo = (o:any) => ["hire","listing","top7","urgent","verify","business"].includes(o.product);
 const isYoo = (o:any) => String(o.pay_tx).startsWith("yk:");
 const shiftReady=(o:any)=>o.product==="shift" && !o.vacancy_id && ["confirmed","replaced","done"].includes(o.shift_status);
 const shiftFields="id,product,price,status,shift_status,vacancy_id,pay_tx,employer_id";
@@ -128,13 +128,13 @@ async function shiftAccess(b:any){
 async function yoo(id:string, order?:any, site="https://newrabota.site", method="smart") {
   if (!shop || !secret || !secret.startsWith("live_")) throw Error("configuration");
   const headers:Record<string,string> = {Authorization:"Basic "+btoa(shop+":"+secret),"Content-Type":"application/json"};
-  if (order) headers["Idempotence-Key"] = (order.product==="shift"?"shift-":"promo-")+order.id+"-"+(order.product==="listing"?"publish":method)+(order.pay_tx?.startsWith("retry:")?"-"+order.pay_tx.slice(6,18):"");
+  if (order) headers["Idempotence-Key"] = (order.product==="shift"?"shift-":"promo-")+order.id+"-"+(order.product==="listing"?"publish":order.product==="hire"?"hire":method)+(order.pay_tx?.startsWith("retry:")?"-"+order.pay_tx.slice(6,18):"");
   const r = await fetch("https://api.yookassa.ru/v3/payments"+(order?"":"/"+id), {
     method:order?"POST":"GET", headers, redirect:"error", signal:AbortSignal.timeout(12000),
     body:order?JSON.stringify({
       amount:{value:order.price.toFixed(2),currency:"RUB"}, capture:true,
       ...(method==="sbp"?{payment_method_data:{type:"sbp"}}:{}),
-      description:order.product==="listing"?"New.работа — публикация вакансии на 30 дней":order.product==="shift"?"New.работа — Смена под ключ, заказ "+order.id.slice(0,8):"New.работа — продвижение вакансии, "+PROD[order.product],
+      description:order.product==="hire"?"New.работа — подбор кандидата, заказ "+order.id.slice(0,8):order.product==="listing"?"New.работа — публикация вакансии на 30 дней":order.product==="shift"?"New.работа — Смена под ключ, заказ "+order.id.slice(0,8):"New.работа — продвижение вакансии, "+PROD[order.product],
       confirmation:{type:"redirect",return_url:site+"/cabinet.html"+(order.product==="shift"?"#shift=":"#paid=")+order.id},
       metadata:{order:order.id,vid:order.vacancy_id??"shift",product:order.product,payment_method:method}
     }):undefined
@@ -147,7 +147,7 @@ async function processYoo(o:any, create:boolean, site?:string, io={yoo,db,notify
   if ((!promo(o)&&!shift) || !Number.isSafeInteger(o.price) || o.price<=0) return json({error:"invalid_order"},409);
   if (o.status==="paid" || o.status==="cancelled") return json({status:o.status,error:o.status==="paid"?"already_paid":"cancelled"});
   if(shift && create && (!enabled || !shiftReady(o)))return json({error:"not_ready"},409);
-  const retry=shift&&/^retry:[0-9a-f-]{36}$/.test(o.pay_tx||"");
+  const retry=(shift||o.product==="hire")&&/^retry:[0-9a-f-]{36}$/.test(o.pay_tx||"");
   const fresh = (!o.pay_tx||retry) && (o.status==="new" || o.status==="invoiced");
   if (fresh && !create) return json({status:o.status});
   const id = fresh?"":String(o.pay_tx).slice(3);
@@ -164,8 +164,8 @@ async function processYoo(o:any, create:boolean, site?:string, io={yoo,db,notify
     const rows=await io.db("PATCH",where+"&status=eq."+o.status+(retry?"&pay_tx=eq."+enc(o.pay_tx):"&pay_tx=is.null")+(shift?"&shift_status=in.(confirmed,replaced,done)":""),{pay_tx:tx,status:"invoiced",pay_note:"ЮКасса"});
     if (!rows?.length) return json({error:"retry"},409);
   }
-  if(shift&&p.status==="canceled"){
-    const rows=await io.db("PATCH",where+"&status=eq.invoiced&pay_tx=eq."+enc(tx),{pay_tx:"retry:"+p.id,pay_note:"Платёж отменён, смена сохранена"});
+  if((shift||o.product==="hire")&&p.status==="canceled"){
+    const rows=await io.db("PATCH",where+"&status=eq.invoiced&pay_tx=eq."+enc(tx),{pay_tx:"retry:"+p.id,pay_note:"Платёж отменён, заказ сохранён"});
     return rows?.length?json({status:"invoiced",error:"payment_canceled"}):json({error:"retry"},503);
   }
   if (p.status==="succeeded" && Number(p.refunded_amount?.value??0)!==0)return json({error:"refunded"},409);
@@ -208,7 +208,7 @@ async function adminDiagnostic(req:Request, order?:string) {
     }else provider=[401,403].includes(response.status)?"auth":"unreachable";
   }catch{}
   const passed:string[]=[];
-  for(const product of ["listing","top7","urgent","verify","business","shift"]){
+  for(const product of ["hire","listing","top7","urgent","verify","business","shift"]){
     const o:any={id:crypto.randomUUID(),vacancy_id:product==="shift"?null:crypto.randomUUID(),price:100,product,status:product==="shift"?"invoiced":"new",shift_status:"confirmed"};
     const p:any={id:crypto.randomUUID(),test:false,status:"pending",paid:false,recipient:{account_id:shop},
       amount:{currency:"RUB",value:"100.00"},metadata:{order:o.id,vid:o.vacancy_id??"shift",product},
@@ -288,7 +288,7 @@ Deno.serve(async (req) => {
     return response;
   }
   // Never interrupt reconciliation or receipt retrieval after a vacancy closes.
-  if (b.action==="create" && promo(o) && ["new","invoiced"].includes(o.status)) {
+  if (b.action==="create" && o.product!=="hire" && promo(o) && ["new","invoiced"].includes(o.status)) {
     const rows=await db("GET","vacancies?select=id,status,expires_at,age_min&id=eq."+o.vacancy_id);
     if (!rows) return json({error:"retry"},503);
     const v=rows[0];
@@ -296,11 +296,12 @@ Deno.serve(async (req) => {
       return json({error:"vacancy_unavailable"},409);
   }
   if (promo(o) && !isYoo(o) && !enabled && !o.pay_tx) return json({error:"not_configured"},503);
-  if (isYoo(o) || (enabled && promo(o) && !o.pay_tx)) {
+  if (isYoo(o) || (enabled && promo(o) && (!o.pay_tx || (o.product==="hire" && /^retry:[0-9a-f-]{36}$/.test(o.pay_tx))))) {
     if (!["create","check"].includes(b.action)) return json({error:"action"},400);
     const origin=req.headers.get("origin")||"";
     return await processYoo(o,b.action==="create",["https://new-rabota.ru","https://www.new-rabota.ru"].includes(origin)?origin:undefined,undefined,b.method==="sbp"?"sbp":"smart");
   }
+  if (o.product==="hire")return json({error:"not_configured"},503);
   if (b.method==="yookassa" || !MID || !SECRET) return json({error:"not_configured"},503);
   if (b.action === "check") return json({ status: await sync(o) });
 

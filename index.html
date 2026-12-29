@@ -133,7 +133,7 @@ summary{cursor:pointer;font-weight:600}
           <button type="button" id="modeOff" aria-pressed="true">Обычный</button>
           <button type="button" id="modeNewi" aria-pressed="false">С Newi</button>
         </div>
-        <a href="cabinet.html" class="nav-biz" aria-label="Кабинет работодателя">💼 Работодателям</a>
+        <a href="business.html" class="nav-biz" aria-label="Работодателям">💼 Работодателям</a>
         <a href="profile.html">👤 Профиль</a>
         <a href="events.html">Мероприятия</a>
         <a href="karta.html">Карта</a>
@@ -255,10 +255,10 @@ summary{cursor:pointer;font-weight:600}
     <div class="sub-cta" id="subCta" hidden><span id="subText">🔔 Новые вакансии в Telegram — бот пришлёт сам</span><a class="respond" id="subLink" href="#" target="_blank" rel="noopener">Подписаться</a></div>
   </section>
   <aside>
-    <section class="box nr-employer"><h2>Ищете сотрудника?</h2><small>Первая вакансия бесплатно. Далее за 30 дней — 500 ₽ для 14+ и 16+, 800 ₽ для 18+.</small>
+    <section class="box nr-employer"><h2>Ищете сотрудника?</h2><small>Публикация бесплатна. Платите за принятых кандидатов.</small>
     <a href="cabinet.html#post">Разместить вакансию →</a>
     <a href="business.html#shift">Заказать подбор на смену →</a>
-    <a href="business.html">Условия и цены</a></section>
+    <a href="business.html">Условия и цены</a><a href="business.html#pilot">Предложить сотрудничество →</a></section>
     <a class="box nr-guide" href="guide.html">Как устроиться в 14–17 лет →</a>
     <details class="box"><summary>Как избежать обмана</summary>
       <ul>
@@ -285,12 +285,12 @@ summary{cursor:pointer;font-weight:600}
 </div></footer>
 <div class="sheet" id="sheet" hidden>
   <form class="form" id="vacForm" novalidate style="position:relative">
-    <h2>Новая вакансия</h2><p class="full" style="margin:0">Первая одобренная вакансия в кабинете — бесплатно. За следующие 30-дневные публикации с 14 или 16 лет — 500 ₽, с 18 лет — 800 ₽. Оплата после проверки, до публикации. <a href="requisites.html#rates" target="_blank" rel="noopener">Условия</a></p>
+    <h2>Новая вакансия</h2><p class="full" style="margin:0">Публикация на 30 дней бесплатна после проверки. За принятого через кабинет кандидата на разовую или временную работу — 500 ₽ в возрасте 14–17 лет и 800 ₽ с 18 лет. Стажировка или постоянная работа — 1 000 ₽. Для соискателей всё бесплатно. <a href="requisites.html#rates" target="_blank" rel="noopener">Условия</a></p>
     <div class="field full"><label for="f-title">Должность</label><input id="f-title" type="text" maxlength="80" placeholder="Бариста на выходные"></div>
     <div class="field"><label for="f-company">Компания или человек</label><input id="f-company" type="text" maxlength="60" placeholder="Кофейня «Зерно»"></div>
     <div class="field"><label for="f-city">Город</label><input id="f-city" type="text" list="cities" maxlength="40" placeholder="Саратов"></div>
     <div class="field"><label for="f-type">Тип</label>
-      <select id="f-type"><option>Подработка</option><option>Стажировка</option><option>Частичная</option><option>Полная</option><option>Разовая</option><option>Проект</option><option>Волонтёрство</option></select></div>
+      <select id="f-type"><option>Подработка</option><option>Стажировка</option><option>Частичная</option><option value="Полная">Постоянная работа</option><option>Разовая</option><option>Проект</option><option>Волонтёрство</option></select></div>
     <div class="field"><label for="f-age">Берём с</label>
       <select id="f-age" required aria-describedby="ageRate"><option value="" selected disabled>Выберите возраст</option><option value="14">С 14 лет</option><option value="16">С 16 лет</option><option value="18">С 18 лет</option></select><small id="ageRate" aria-live="polite">Выберите минимальный возраст кандидата</small></div>
     <div class="field"><label for="f-pay">Оплата</label><input id="f-pay" type="text" maxlength="40" placeholder="Сумма и период оплаты"></div>
@@ -316,9 +316,9 @@ summary{cursor:pointer;font-weight:600}
 <script defer src="vendor/leaflet/leaflet.js"></script>
 <script defer src="vendor/supabase.js?v=1"></script>
 <script defer src="config.js?v=2"></script>
-<script defer src="common.js?v=work1"></script>
+<script defer src="common.js?v=pilot3012"></script>
 <script defer src="mascot.js?v=3"></script>
-<script defer src="app.js?v=26work1"></script>
+<script defer src="app.js?v=pilot3012"></script>
 <script>
 addEventListener("DOMContentLoaded",()=>{
  const get=id=>document.getElementById("fr-"+id),read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
