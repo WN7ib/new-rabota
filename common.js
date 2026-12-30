@@ -59,11 +59,12 @@
 
   /** Анкета-отклик: уходит работодателю в кабинет и в Telegram (если у вакансии есть кабинет). */
   function applyButton(v){
-    if(contactLink(v.contact).direct)return document.createDocumentFragment();
+    return document.createDocumentFragment();
     const b=el("button","btn btn-ghost btn-sm","📝 Отправить анкету"); b.type="button";
     b.addEventListener("click",()=>applyDialog(v)); return b;
   }
   function applyDialog(v){
+    toast("Сейчас доступен прямой отклик работодателю.");return;
     if(!sb){toast("Сайт не подключён к базе");return}
     let pr={}; try{pr=JSON.parse(localStorage.getItem("nr-profile")||"{}")||{}}catch(_){}
     const sh=el("div","sheet"); const f=el("form","form"); f.noValidate=true;

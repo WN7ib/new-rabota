@@ -69,7 +69,7 @@
   <h1>Найдите сотрудника на смену или постоянную работу</h1>
   <p style="font-weight:700;margin-bottom:8px">📍 «Смена под ключ» пока работает в Саратове.</p>
   <p>Разместите вакансию бесплатно и сами выберите кандидата. Если нужна помощь с подбором на конкретную дату, рассчитайте стоимость «Смены под ключ».</p>
-  <div class="cta"><a class="btn btn-mark" href="#shift" style="text-decoration:none">Рассчитать стоимость</a><a class="btn btn-ghost" href="./#add" style="text-decoration:none">Разместить вакансию</a><a class="btn btn-ghost" href="#pilot">Сотрудничество</a></div>
+  <div class="cta"><a class="btn btn-mark" href="#shift" style="text-decoration:none">Рассчитать стоимость</a><a class="btn btn-ghost" href="#pilot" style="text-decoration:none">Условия пилота</a><a class="btn btn-ghost" href="#pilot">Сотрудничество</a></div>
 </div></section>
 
 <main class="wrap biz">
@@ -90,10 +90,10 @@
   <p>Публикация на 30 дней бесплатна после проверки. За принятого через кабинет кандидата на разовую или временную работу — 500 ₽ в возрасте 14–17 лет и 800 ₽ с 18 лет. Стажировка или постоянная работа — 1 000 ₽. Для соискателей всё бесплатно. Принимаете решение в кабинете после просмотра цены. Автоматического списания нет.</p>
   <p class="warn" id="freeNote" hidden style="padding:12px 14px;border-radius:12px;background:color-mix(in srgb,var(--good) 12%,transparent);border:1px solid var(--good)">🎁 <b>Сейчас, на запуске, всё бесплатно</b> — размещение, «🔥 Срочно» и подбор людей. Цены ниже начнут действовать позже, мы заранее предупредим.</p>
   <div class="plans">
-    <div class="plan"><h3>Публикация на 30 дней</h3><div class="pp">0 ₽</div><p>Размещение и просмотр откликов бесплатны. Оплата за кандидата — при подтверждении приёма в кабинете.</p><a class="btn btn-ghost" href="./#add">Разместить</a></div>
+    <div class="plan"><h3>Публикация на 30 дней</h3><div class="pp">0 ₽</div><p>Размещение и просмотр откликов бесплатны. Оплата за кандидата — при подтверждении приёма в кабинете.</p><a class="btn btn-ghost" href="#pilot">Обсудить пилот</a></div>
     <div class="plan"><h3>В топ 7 дней</h3><div class="pp"><span data-price="top7">529</span> ₽</div><p>Вакансия закреплена вверху списка на 7 дней.</p><div class="promo">🎁 Первым 10 компаниям — бесплатно за отзыв</div><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
     <div class="plan"><h3>Срочно + канал</h3><div class="pp"><span data-price="urgent">799</span> ₽</div><p>Метка «Срочно», пост в канале @NEWIrabota и рассылка подходящим кандидатам в Telegram-боте.</p><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
-    <div class="plan hot"><h3>Смена под ключ</h3><div class="pp">500 / 800 ₽</div><p>14–17 лет / 18+. Отдельная услуга, без второй платы за приём.</p><div></div><p>Подбор конкретного человека на смену, контроль выхода через бота, гарантия бесплатной замены. Разово, на неделю, месяц или свой срок.</p><a class="btn btn-primary" href="#shift">Заказать</a></div>
+    <div class="plan hot"><h3>Смена под ключ</h3><div class="pp">500 / 800 ₽</div><p>14–17 лет / 18+. Отдельная услуга, без второй платы за приём.</p><div></div><p>Подбор конкретного человека на смену, контроль выхода через бота, гарантия бесплатной замены. Разово, на неделю, месяц или свой срок.</p><a class="btn btn-primary" href="#shift">Рассчитать</a></div>
     <div class="plan"><h3>Проверка ✓ (год)</h3><div class="pp"><span data-price="verify">1 599</span> ₽</div><p>Значок «Проверенная компания» на всех ваших вакансиях — подросткам и родителям спокойнее.</p><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
     <div class="plan"><h3>Бизнес (месяц)</h3><div class="pp"><span data-price="business">2 099</span> ₽ <small>/ мес</small></div><p>До 5 вакансий в топе, значок проверки, приоритет в рассылках.</p><a class="btn btn-ghost" href="cabinet.html">Заказать в кабинете</a></div>
   </div>
@@ -105,13 +105,13 @@
     <a class="btn btn-primary" href="mailto:nw7ib@mail.ru?subject=New.rabota%20Pilot">Обсудить пилот</a>
     <p class="hint">Никита Ягодин · nw7ib@mail.ru</p>
   </section>
-  <h2 id="shift">Смена под ключ · расчёт и заявка</h2>
-  <form class="sform" id="sf" autocomplete="off" novalidate>
-    <div class="field"><label for="s-company">Компания</label><input id="s-company" maxlength="80" placeholder="Кофейня «Зерно»" autocomplete="organization"></div>
-    <div class="field"><label for="s-contact">Ваш контакт</label><input id="s-contact" maxlength="120" placeholder="@telegram или +7 900 000-00-00" autocomplete="tel"></div>
-    <div class="field"><label for="s-city">Город</label><input id="s-city" maxlength="60" list="cities" placeholder="Саратов"><small style="color:var(--muted)">Пока подбираем людей в Саратове; из других городов заявку тоже примем, но сроки согласуем.</small></div>
-    <div class="field"><label for="s-address">Адрес точки</label><input id="s-address" maxlength="200" placeholder="ул. Московская, 1"></div>
-    <div class="field full"><label for="s-task">Что нужно делать</label><textarea id="s-task" maxlength="600" placeholder="Раздавать листовки у входа, помогать на кассе, выкладка товара…"></textarea></div>
+  <h2 id="shift">Смена под ключ · расчёт стоимости</h2><p role="status">Новые заявки временно не принимаем. Рассчитать стоимость можно без передачи данных. <a href="#pilot">Условия прямого отклика</a></p>
+  <style>#sf .field:has(#s-contact),#sf .field:has(#s-company),#sf .field:has(#s-city),#sf .field:has(#s-address),#sf .field:has(#s-task),#sf #s-res-f,#sf .ack,#sf .row,#sf > p.hint,#sf > .check {display:none!important}</style><form class="sform" id="sf" autocomplete="off" novalidate>
+    <div class="field"><label for="s-company">Компания</label><input id="s-company" disabled maxlength="80" placeholder="Кофейня «Зерно»" autocomplete="organization"></div>
+    <div class="field"><label for="s-contact">Ваш контакт</label><input id="s-contact" disabled maxlength="120" placeholder="@telegram или +7 900 000-00-00" autocomplete="tel"></div>
+    <div class="field"><label for="s-city">Город</label><input id="s-city" disabled maxlength="60" list="cities" placeholder="Саратов"><small style="color:var(--muted)">Пока подбираем людей в Саратове; из других городов заявку тоже примем, но сроки согласуем.</small></div>
+    <div class="field"><label for="s-address">Адрес точки</label><input id="s-address" disabled maxlength="200" placeholder="ул. Московская, 1"></div>
+    <div class="field full"><label for="s-task">Что нужно делать</label><textarea id="s-task" disabled maxlength="600" placeholder="Раздавать листовки у входа, помогать на кассе, выкладка товара…"></textarea></div>
 
     <div class="field full"><label>Формат</label>
       <div class="group" id="s-type">
@@ -120,7 +120,7 @@
         <button class="chip" type="button" data-type="task" aria-pressed="false">Разовая задача (ГПХ / самозанятый)</button>
         <button class="chip" type="button" data-type="adult" aria-pressed="false">Полная смена 8–12 ч (18+)</button>
       </div><p class="hint" id="s-type-h"></p></div>
-    <div class="field full" id="s-res-f" hidden><label for="s-res">Результат: что сдать и в каком объёме</label><input id="s-res" maxlength="300" placeholder="Раздать 500 листовок у ТЦ; 3 макета для сторис"></div>
+    <div class="field full" id="s-res-f" hidden><label for="s-res">Результат: что сдать и в каком объёме</label><input id="s-res" disabled maxlength="300" placeholder="Раздать 500 листовок у ТЦ; 3 макета для сторис"></div>
 
     <div class="field full"><label>Срок</label>
       <div class="group" id="s-term">
@@ -150,7 +150,7 @@
     <label class="ack"><input type="checkbox" id="s-ack"><span>Подтверждаю: работа лёгкая, без алкоголя, табака и вейпов, не ночью (с 22:00 до 6:00), без вреда здоровью и учёбе. Для 14–17 лет соблюдаю нормы часов по ТК РФ (ст. 92, 94, 265, 268) и проверяю необходимость согласия по ст. 63 ТК РФ.</span></label>
     <input type="text" id="s-website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
     <p class="err" id="s-err" hidden></p>
-    <div class="row"><button class="btn btn-primary" type="submit" id="s-send">Отправить заявку</button></div>
+    <div class="row"><button class="btn btn-primary" type="submit" id="s-send" disabled>Отправить заявку</button></div>
     <p class="hint full">Заявка бесплатна. Комиссию оплачиваете только после того, как кандидат подтвердит выход. Отправляя заявку, вы соглашаетесь с <a href="about.html#rules">правилами</a>.</p>
   </form>
 
@@ -172,7 +172,7 @@
 
 <script src="vendor/supabase.js?v=1"></script>
 <script src="config.js?v=2"></script>
-<script src="common.js?v=pilot3012"></script>
+<script src="common.js?v=pilot3012pause"></script>
 <script>
 (function(){
   const $=s=>document.querySelector(s), $$=s=>document.querySelectorAll(s);
@@ -296,7 +296,7 @@
 
   // ── отправка
   $("#sf").addEventListener("submit",async e=>{
-    e.preventDefault();const err=$("#s-err");err.hidden=true;
+    e.preventDefault();return;const err=$("#s-err");err.hidden=true;
     if($("#s-website").value)return;
     if(!sb){toast("Сайт ещё не подключён к базе");return}
     const {ds,pr,ppl,pay,fee}=calc();const v=id=>$(id).value.trim();

@@ -125,7 +125,7 @@
     if(rate)rate.textContent=age?"Размещение бесплатно. Стоимость приёма будет показана в кабинете.":"Выберите минимальный возраст кандидата";
   }
   $("#f-age").addEventListener("change",ageRate);
-  function openForm(){ if(!sb){toast("Сайт ещё не подключён к базе");return} if(!ls.get("nr-emp","")){location.href="cabinet.html#post";return}err.hidden=true;ageRate();sheet.hidden=false;$("#f-title").focus() }
+  function openForm(){location.href="business.html#pilot";return; if(!sb){toast("Сайт ещё не подключён к базе");return} if(!ls.get("nr-emp","")){location.href="cabinet.html#post";return}err.hidden=true;ageRate();sheet.hidden=false;$("#f-title").focus() }
   function closeForm(){sheet.hidden=true}
   function chooseForm(){
     const sh=el("div","sheet"),f=el("div","form");
@@ -138,11 +138,11 @@
     const row=el("div","row");const c=el("button","btn btn-ghost","Отмена");c.type="button";c.onclick=()=>sh.remove();row.append(c);f.append(row);
     sh.append(f);document.body.append(sh);sh.addEventListener("click",e=>{if(e.target===sh)sh.remove()});
   }
-  $("#openForm").onclick=chooseForm;$("#cancelForm").onclick=closeForm;
+  $("#openForm").textContent="Обсудить сотрудничество";$("#openForm").onclick=openForm;$("#cancelForm").onclick=closeForm;
   sheet.addEventListener("click",e=>{if(e.target===sheet)closeForm()});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!sheet.hidden)closeForm()});
   const jobFields=NR.jobFields?.($("#f-pay"),$("#f-city"));
-  $("#vacForm").addEventListener("submit",async e=>{
+  $("#vacForm").addEventListener("submit",async e=>{e.preventDefault();return;
     e.preventDefault();
     if($("#f-website").value)return;
     if(Date.now()-ls.get("nr-last",0)<60000){err.textContent="Подожди минуту перед следующей вакансией.";err.hidden=false;return}
@@ -186,7 +186,7 @@
     state.settings=s||{};
     
     const bn=$("#banner");if(s.banner_on&&s.banner){bn.textContent=s.banner;bn.hidden=false}else bn.hidden=true;
-    if(s.submissions_open===false)$("#openForm").hidden=true;
+    
     if(s.prices&&+s.prices.shift>=0)$$("[data-price=shift]").forEach(e=>e.textContent=(+s.prices.shift).toLocaleString("ru-RU"));
   }
   async function load(){

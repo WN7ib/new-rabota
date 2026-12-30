@@ -75,7 +75,7 @@ summary+*{margin-top:12px}
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="vendor/supabase.js?v=1"></script>
 <script src="config.js?v=2"></script>
-<script src="common.js?v=pilot3012"></script>
+<script src="common.js?v=pilot3012pause"></script>
 <script src="geo.js"></script>
 <script>
 (function(){
@@ -329,7 +329,7 @@ summary+*{margin-top:12px}
     if(logged===null)return;
     if(location.hash==="#post"){
       if(logged){location.replace("./#add");return}
-      cab.append(el("p","hint","Войдите или зарегистрируйтесь для подачи вакансии. Публикация на 30 дней бесплатна после проверки. За принятого через кабинет кандидата на разовую или временную работу — 500 ₽ в возрасте 14–17 лет и 800 ₽ с 18 лет. Стажировка или постоянная работа — 1 000 ₽. Для соискателей всё бесплатно."));return
+      cab.append(el("p","hint","Приём новых заявок через сайт временно приостановлен. Публикация на 30 дней бесплатна после проверки. За принятого через кабинет кандидата на разовую или временную работу — 500 ₽ в возрасте 14–17 лет и 800 ₽ с 18 лет. Стажировка или постоянная работа — 1 000 ₽. Для соискателей всё бесплатно."));return
     }
     document.getElementById("bylink").hidden=logged&&TAB!=="vac";
     if(!logged&&TAB==="shifts"){cab.append(el("p","hint","Войди в кабинет выше, чтобы увидеть свои заказы и оплатить их."));return;}
